@@ -16,7 +16,7 @@ description: |
   when a browser cannot show 3D). Teachers choose the most photos, the fewest
   points of interest and which media are allowed for each assignment.
 
-  Requires VR room (mod_vrroom). Moodle 5.2 and 5.3. ALPHA.
+  Requires VR room (mod_vrroom). Moodle 5.2 and 5.3. BETA.
 labels:
   # Disclosure labels (RFC §4.7):
   #   fully-free | freemium | paid-service | external-account
