@@ -826,10 +826,10 @@ class assign_submission_vrtour extends assign_submission_plugin {
                         handinbutton.classList.toggle("d-none", !ready);
                     }
                     // An amber ring on the one button the tip names.
-                    var target = ready ? wrap.querySelector(\'[data-region="vrroom-editor-exit"]\') :
+                    var target = ready ? (handinbutton || wrap.querySelector(\'[data-region="vrroom-editor-exit"]\')) :
                         wrap.querySelector(\'[data-region="vrroom-editor-addbuttons"] \' +
                             \'[data-action="vrroom-editor-add"][data-kind="hotspot"]\');
-                    wrap.querySelectorAll(".assignsubmission_vrtour-cue").forEach(function(el) {
+                    document.querySelectorAll(".assignsubmission_vrtour-cue").forEach(function(el) {
                         if (el !== target) {
                             el.classList.remove("assignsubmission_vrtour-cue");
                         }
@@ -1021,7 +1021,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
         $cm = $assign->get_course_module();
         require_login($assign->get_course(), false, $cm);
         tour_manager::get_plugin($assign);
-        // "Hand in my tour" in the editor: by the cookie its button set (the editor's exit cannot carry a
+        // The editor's "Hand in my tour": by the cookie its button set (the editor's exit cannot carry a
         // parameter), or by handin=1 when the editor had no exit to save through.
         $cookie = clean_param($_COOKIE[tour_manager::HANDIN_COOKIE] ?? '', PARAM_INT);
         $handin = optional_param('handin', 0, PARAM_BOOL) || (int)$cookie === (int)$cm->id;

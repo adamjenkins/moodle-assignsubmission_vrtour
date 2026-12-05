@@ -21,6 +21,12 @@
     min-height: 40rem;
 }
 
+/* The covered editor is hidden while the card shows: at fractional zoom (1.5x) its button and panel edges
+   showed through the card's edge. Its buttons still work for the card's script (click() ignores visibility). */
+.assignsubmission_vrtour-editorwrap.is-empty > :not(.assignsubmission_vrtour-start) {
+    visibility: hidden;
+}
+
 .assignsubmission_vrtour-editorwrap.is-empty .assignsubmission_vrtour-start {
     opacity: 1;
     visibility: visible;
@@ -112,7 +118,8 @@ body.assignsubmission-vrtour-empty .assignsubmission_vrtour-guide {
 }
 
 /* The one button the tip names gets an amber ring (MAVR focus/accent colour). */
-.assignsubmission_vrtour-editorwrap .btn.assignsubmission_vrtour-cue {
+.assignsubmission_vrtour-editorwrap .btn.assignsubmission_vrtour-cue,
+.assignsubmission_vrtour-tip .btn.assignsubmission_vrtour-cue {
     box-shadow: 0 0 0 3px #ffc107;
 }
 
@@ -232,7 +239,8 @@ body.assignsubmission-vrtour-empty .assignsubmission_vrtour-tip {
         animation: assignsubmission_vrtour-rise 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
-    .assignsubmission_vrtour-editorwrap .btn.assignsubmission_vrtour-cue {
+    .assignsubmission_vrtour-editorwrap .btn.assignsubmission_vrtour-cue,
+    .assignsubmission_vrtour-tip .btn.assignsubmission_vrtour-cue {
         animation: assignsubmission_vrtour-pulse 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) 2;
     }
 }
