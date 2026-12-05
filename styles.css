@@ -290,6 +290,19 @@ body.assignsubmission-vrtour-empty .assignsubmission_vrtour-tip {
         font-size: 0.875rem;
     }
 
+    /* The tip's text keeps the line; "Hand in my tour" goes under it, full width (a big target). */
+    .assignsubmission_vrtour-tiprow {
+        flex-wrap: wrap;
+    }
+
+    .assignsubmission_vrtour-tiprow [data-region="assignsubmission_vrtour-tiptext"] {
+        flex: 1 1 calc(100% - 2rem);
+    }
+
+    .assignsubmission_vrtour-tiprow .btn {
+        flex-basis: 100%;
+    }
+
     /* Under the viewer's row of buttons, clear of VR room's progress pill on the left. */
     .assignsubmission_vrtour-caption {
         top: 3.5rem;
