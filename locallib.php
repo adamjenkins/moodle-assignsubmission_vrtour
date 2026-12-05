@@ -701,7 +701,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
 
     /**
      * Keep 5.3's sticky "Previous / Next" activity bar off the plugin's full-width pages, where it would
-     * cover the editor or the viewer. Moodle 5.2 has no such bar (and no such method).
+     * cover the editor or the viewer. Guarded in case a 5.3 point release lacks the method.
      */
     private function hide_navigation_footer(): void {
         global $PAGE;
@@ -743,13 +743,23 @@ class assign_submission_vrtour extends assign_submission_plugin {
         }
         $this->hide_navigation_footer();
         [, $points] = tour_manager::counts(tour_manager::scenes($row));
+        $handin = $this->can_hand_in_from_editor($submission);
+        // The tips are set with innerHTML (they carry a little markup), so they are cleaned like any HTML, and the
+        // inline script gets them as JSON with <, >, & and quotes escaped.
         $tips = [
-            'first' => get_string('tipfirstpoint', 'assignsubmission_vrtour'),
-            'one' => get_string('tipmorepoint', 'assignsubmission_vrtour'),
-            'more' => get_string('tipmorepoints', 'assignsubmission_vrtour', '__N__'),
-            'ready' => get_string('tipready', 'assignsubmission_vrtour'),
+            'first' => clean_text(get_string('tipfirstpoint', 'assignsubmission_vrtour'), FORMAT_HTML),
+            'one' => clean_text(get_string('tipmorepoint', 'assignsubmission_vrtour'), FORMAT_HTML),
+            'more' => clean_text(get_string('tipmorepoints', 'assignsubmission_vrtour', '__N__'), FORMAT_HTML),
+            'ready' => clean_text(get_string($handin ? 'tipreadyhandin' : 'tipready', 'assignsubmission_vrtour'), FORMAT_HTML),
             'min' => tour_manager::settings($this)['minpoints'],
             'points' => $points,
+        ];
+        $jsonflags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+        $handinjs = [
+            'cookie' => tour_manager::HANDIN_COOKIE,
+            'cmid' => $cmid,
+            'path' => (new moodle_url('/'))->get_path(),
+            'url' => (new moodle_url($doneurl, ['handin' => 1]))->out(false),
         ];
         $PAGE->requires->js_call_amd('mod_vrroom/editor_app', 'init', [[
             'cmid' => $cmid,
@@ -766,13 +776,30 @@ class assign_submission_vrtour extends assign_submission_plugin {
         // The start card's button opens the editor's own "New photo room"; the card goes once a room exists.
         $PAGE->requires->js_amd_inline('
             require([], function() {
-                var wrap = document.getElementById(' . json_encode($wrapid) . ');
+                var wrap = document.getElementById(' . json_encode($wrapid, $jsonflags) . ');
                 if (!wrap) {
                     return;
                 }
-                var tips = ' . json_encode($tips) . ';
+                var tips = ' . json_encode($tips, $jsonflags) . ';
                 var tiptext = document.querySelector(\'[data-region="assignsubmission_vrtour-tiptext"]\');
                 var tipbox = document.querySelector(\'[data-region="assignsubmission_vrtour-tip"]\');
+                var handinbutton = document.querySelector(\'[data-action="assignsubmission_vrtour-handin"]\');
+                var handin = ' . json_encode($handinjs, $jsonflags) . ';
+                if (handinbutton) {
+                    // Hand in: leave by the editor\'s own exit, which saves unsaved changes first (or asks), with a
+                    // short-lived cookie that sends the done page on to core\'s "Submit assignment" confirmation.
+                    handinbutton.addEventListener("click", function(e) {
+                        e.preventDefault();
+                        document.cookie = handin.cookie + "=" + handin.cmid + "; path=" + handin.path +
+                            "; max-age=120; SameSite=Lax";
+                        var exitlink = wrap.querySelector(\'[data-region="vrroom-editor-exit"]\');
+                        if (exitlink && !exitlink.classList.contains("d-none")) {
+                            exitlink.click();
+                        } else {
+                            window.location.href = handin.url;
+                        }
+                    });
+                }
                 var showtip = function() {
                     if (!tiptext || !tipbox) {
                         return;
@@ -795,6 +822,9 @@ class assign_submission_vrtour extends assign_submission_plugin {
                     }
                     var ready = html === tips.ready;
                     tipbox.classList.toggle("is-ready", ready);
+                    if (handinbutton) {
+                        handinbutton.classList.toggle("d-none", !ready);
+                    }
                     // An amber ring on the one button the tip names.
                     var target = ready ? wrap.querySelector(\'[data-region="vrroom-editor-exit"]\') :
                         wrap.querySelector(\'[data-region="vrroom-editor-addbuttons"] \' +
@@ -861,7 +891,12 @@ class assign_submission_vrtour extends assign_submission_plugin {
             html_writer::div(
                 html_writer::span(self::TIP_ICON, 'assignsubmission_vrtour-tipicon') .
                 html_writer::span(get_string('tiplabel', 'assignsubmission_vrtour'), 'visually-hidden') .
-                html_writer::span('', '', ['data-region' => 'assignsubmission_vrtour-tiptext', 'aria-live' => 'polite']),
+                html_writer::span('', '', ['data-region' => 'assignsubmission_vrtour-tiptext', 'aria-live' => 'polite']) .
+                ($handin ? html_writer::tag('button', get_string('handintour', 'assignsubmission_vrtour'), [
+                    'type' => 'button',
+                    'class' => 'btn btn-success btn-sm ms-auto text-nowrap d-none',
+                    'data-action' => 'assignsubmission_vrtour-handin',
+                ]) : ''),
                 'assignsubmission_vrtour-tiprow'
             ) . $this->editor_guide_html(),
             'assignsubmission_vrtour-tip py-2 px-3 mb-2',
@@ -953,7 +988,12 @@ class assign_submission_vrtour extends assign_submission_plugin {
         tour_manager::get_plugin($assign);
         $key = required_param('photo', PARAM_ALPHA);
         if (!in_array($key, tour_manager::PRACTICE_PHOTOS, true)) {
-            throw new \moodle_exception('errorinvalid', 'assignsubmission_vrtour', '', 'practice photo');
+            throw new \moodle_exception(
+                'errorinvalid',
+                'assignsubmission_vrtour',
+                '',
+                get_string('invalidpractice', 'assignsubmission_vrtour')
+            );
         }
         $submission = tour_manager::require_editable_submission($assign);
         tour_manager::add_practice_room(
@@ -971,60 +1011,96 @@ class assign_submission_vrtour extends assign_submission_plugin {
      * With drafts the editor's save has made the submission a draft, so the student goes to the
      * assignment page, where core shows "Submit assignment"; the note says what the tour still needs,
      * with a button back into the editor. Without drafts nothing is handed in until the submission
-     * form is saved, so the student goes to that form.
+     * form is saved, so the student goes to that form. "Hand in my tour" goes on to core's "Submit
+     * assignment" confirmation when the tour is ready (leave_target()).
      *
      * @return void Redirects.
      */
     private function leave_editor(): void {
-        global $USER;
-
         $assign = $this->assignment;
         $cm = $assign->get_course_module();
         require_login($assign->get_course(), false, $cm);
         tour_manager::get_plugin($assign);
+        // "Hand in my tour" in the editor: by the cookie its button set (the editor's exit cannot carry a
+        // parameter), or by handin=1 when the editor had no exit to save through.
+        $cookie = clean_param($_COOKIE[tour_manager::HANDIN_COOKIE] ?? '', PARAM_INT);
+        $handin = optional_param('handin', 0, PARAM_BOOL) || (int)$cookie === (int)$cm->id;
+        if ($cookie !== '' && !headers_sent()) {
+            setcookie(tour_manager::HANDIN_COOKIE, '', ['expires' => 1, 'path' => (new moodle_url('/'))->get_path()]);
+        }
+        [$url, $message, $type] = $this->leave_target($handin);
+        redirect($url, $message, null, $type);
+    }
+
+    /**
+     * Where leaving the editor goes, and what it says there.
+     *
+     * The message is HTML: lang strings, a count and our own URL only.
+     *
+     * @param bool $handin Whether the student pressed "Hand in my tour".
+     * @return array [moodle_url, string message ('' for none), string notification type]
+     */
+    public function leave_target(bool $handin = false): array {
+        global $USER;
+
+        $assign = $this->assignment;
+        $cm = $assign->get_course_module();
         $viewurl = new moodle_url('/mod/assign/view.php', ['id' => $cm->id]);
+        $info = \core\output\notification::NOTIFY_INFO;
+        $success = \core\output\notification::NOTIFY_SUCCESS;
         $submission = tour_manager::own_submission($assign, (int)$USER->id, false);
         $row = $submission ? tour_manager::get_row((int)$submission->id) : null;
         if (!$row || (int)$row->numphotos < 1) {
-            redirect($viewurl);
+            return [$viewurl, '', $info];
         }
         if ($submission->status === ASSIGN_SUBMISSION_STATUS_SUBMITTED) {
-            redirect(
-                $viewurl,
-                get_string('tourdonesaved', 'assignsubmission_vrtour'),
-                null,
-                \core\output\notification::NOTIFY_SUCCESS
-            );
+            return [$viewurl, get_string('tourdonesaved', 'assignsubmission_vrtour'), $success];
         }
         if (!$assign->get_instance()->submissiondrafts) {
-            redirect(
+            return [
                 new moodle_url('/mod/assign/view.php', ['id' => $cm->id, 'action' => 'editsubmission']),
                 get_string('tourdonehandin', 'assignsubmission_vrtour'),
-                null,
-                \core\output\notification::NOTIFY_INFO
-            );
+                $info,
+            ];
         }
-        // The message is HTML: lang strings, a count and our own URL only.
         $needed = $this->still_needed(tour_manager::scenes($row));
         if ($needed === null) {
-            redirect(
-                $viewurl,
-                get_string('tourdonedraftready', 'assignsubmission_vrtour'),
-                null,
-                \core\output\notification::NOTIFY_SUCCESS
-            );
+            if ($handin && $this->can_hand_in_from_editor($submission)) {
+                // Core's own confirmation: the submission statement, deadlines, group rules and locks are its checks.
+                return [new moodle_url('/mod/assign/view.php', ['id' => $cm->id, 'action' => 'submit']), '', $info];
+            }
+            return [$viewurl, get_string('tourdonedraftready', 'assignsubmission_vrtour'), $success];
         }
         $continue = html_writer::link(
             tour_manager::edit_url((int)$cm->id),
             get_string('edittourcontinue', 'assignsubmission_vrtour'),
             ['class' => 'btn btn-primary btn-sm ms-2 text-white text-decoration-none']
         );
-        redirect(
+        return [
             $viewurl,
             get_string('tourdonedraftneeds', 'assignsubmission_vrtour', s($needed)) . ' ' . $continue,
-            null,
-            \core\output\notification::NOTIFY_WARNING
-        );
+            \core\output\notification::NOTIFY_WARNING,
+        ];
+    }
+
+    /**
+     * Whether the editor offers "Hand in my tour": the tour is all there is to hand in (no other submission
+     * type), the student may still change the submission (open, not locked, before the cut-off), and it is
+     * not handed in already. It only leads to core's pages: the submit confirmation with drafts, the
+     * submission form without.
+     *
+     * @param stdClass|null $submission The student's submission, if any.
+     * @return bool
+     */
+    private function can_hand_in_from_editor(?stdClass $submission): bool {
+        global $USER;
+        if ($this->other_submission_plugins_enabled()) {
+            return false;
+        }
+        if ($submission && $submission->status === ASSIGN_SUBMISSION_STATUS_SUBMITTED) {
+            return false;
+        }
+        return $this->assignment->can_edit_submission($USER->id);
     }
 
     /**

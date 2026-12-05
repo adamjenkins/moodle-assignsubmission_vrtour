@@ -373,4 +373,88 @@ final class locallib_test extends \advanced_testcase {
             $this->assertStringNotContainsString('[[', $html, $name);
         }
     }
+
+    /**
+     * The editor's next-step tips reach the page's inline script as escaped JSON and cleaned HTML, even when an
+     * admin has customised a tip string with markup that is not safe.
+     */
+    public function test_editor_tips_are_cleaned(): void {
+        global $CFG, $PAGE;
+        $this->resetAfterTest();
+
+        $dir = make_request_directory();
+        mkdir($dir . '/en_local', $CFG->directorypermissions);
+        $tip = 'Look <img src=x onerror=alert(1)> then <strong>add</strong> <!--<script>alert(2)</script>';
+        file_put_contents(
+            $dir . '/en_local/assignsubmission_vrtour.php',
+            '<?php $string[\'tipfirstpoint\'] = ' . var_export($tip, true) . ';'
+        );
+        $CFG->langlocalroot = $dir;
+        get_string_manager(true)->reset_caches();
+        $this->assertSame($tip, get_string('tipfirstpoint', 'assignsubmission_vrtour'));
+
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $assign = $this->create_tour_assign($course, ['assignsubmission_vrtour_minpoints' => 2]);
+        $cmid = (int)$assign->get_course_module()->id;
+        $this->setUser($student);
+        // The course module as the student sees it (the one above was read before the student logged in).
+        $assign = new \assign(\context_module::instance($cmid), null, null);
+        $PAGE->set_url(new \moodle_url('/mod/assign/view.php', ['id' => $cmid, 'action' => 'viewpluginpage']));
+        $assign->get_submission_plugin_by_type('vrtour')->view_page('edit');
+
+        $this->assertSame(1, preg_match('/var tips = (\{.*?\});/', $PAGE->requires->get_end_code(), $m));
+        $this->assertStringNotContainsString('<', $m[1], 'Markup is written raw into the inline script.');
+        $tips = json_decode($m[1], true);
+        $this->assertStringContainsString('<strong>add</strong>', $tips['first']);
+        $this->assertStringNotContainsString('onerror', $tips['first']);
+        $this->assertStringNotContainsString('<script', $tips['first']);
+    }
+
+    /**
+     * "Hand in my tour" leads to core's submit confirmation only when the tour is ready, the tour is all there is
+     * to hand in and the student may still change the submission; it never hands anything in itself.
+     */
+    public function test_hand_in_from_the_editor(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->setUser($student);
+        $target = function (\assign $assign, bool $handin): array {
+            [$url, $message] = $assign->get_submission_plugin_by_type('vrtour')->leave_target($handin);
+            return [$url->get_param('action'), $message];
+        };
+
+        // Drafts on, a ready tour: hand in goes to core's confirmation; plain leaving does not.
+        $assign = $this->create_tour_assign($course, ['assignsubmission_vrtour_minpoints' => 1]);
+        $submission = $this->give_tour($assign, $student, 1);
+        $this->assertSame(['submit', ''], $target($assign, true));
+        $this->assertSame([null, get_string('tourdonedraftready', 'assignsubmission_vrtour')], $target($assign, false));
+        $this->assertNotSame(
+            ASSIGN_SUBMISSION_STATUS_SUBMITTED,
+            $DB->get_field('assign_submission', 'status', ['id' => $submission->id])
+        );
+
+        // A locked submission: no hand in.
+        $flags = $assign->get_user_flags($student->id, true);
+        $flags->locked = 1;
+        $assign->update_user_flags($flags);
+        $this->assertNull($target($assign, true)[0]);
+
+        // Not ready yet: back to the assignment with what is missing.
+        $assign = $this->create_tour_assign($course, ['assignsubmission_vrtour_minpoints' => 3]);
+        $this->give_tour($assign, $student, 1);
+        $this->assertNull($target($assign, true)[0]);
+
+        // Another submission type is on: the form has more to fill in, so no hand in from the editor.
+        $assign = $this->create_tour_assign($course, ['assignsubmission_onlinetext_enabled' => 1]);
+        $this->give_tour($assign, $student, 1);
+        $this->assertNull($target($assign, true)[0]);
+
+        // Without drafts: the submission form, where Save changes hands it in.
+        $assign = $this->create_tour_assign($course, ['submissiondrafts' => 0]);
+        $this->give_tour($assign, $student, 1);
+        $this->assertSame('editsubmission', $target($assign, true)[0]);
+    }
 }

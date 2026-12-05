@@ -455,6 +455,71 @@ final class editor_services_test extends \advanced_testcase {
     }
 
     /**
+     * A student's tour has no size cap and no cap on the points of interest on one photo (owner, 2026-12-05): a
+     * photo with 600 points and over 2 MB of text is saved, and the editor is told there is no cap.
+     */
+    public function test_no_size_or_point_cap(): void {
+        $this->setUser($this->student);
+        $submission = $this->assign->get_user_submission($this->student->id, true);
+        $this->add_upload($this->assign, $submission, 1, 'room.jpg', $this->jpeg());
+        $loaded = $this->load();
+        $this->assertSame(0, $loaded['info']['maxinteractables']);
+        $this->assertArrayNotHasKey('maxdocumentbytes', $loaded['info']);
+
+        $scenes = [$this->photo_scene('a1', $this->ref(1, 'room.jpg'), $this->many_points(600))];
+        $this->assertGreaterThan(2097152, strlen($this->document($scenes, $loaded['document']['revision'])));
+        $this->save($scenes, $loaded['document']['revision']);
+        $row = tour_manager::get_row((int)$submission->id);
+        $this->assertSame(600, (int)$row->numpoints);
+    }
+
+    /**
+     * Every reason given with errorinvalid for a malformed request is a lang string, so it is translated.
+     */
+    public function test_refusal_reasons_are_translated(): void {
+        $this->setUser($this->student);
+        $loaded = $this->load();
+        $revision = $loaded['document']['revision'];
+        $bad = [
+            'not JSON' => '{',
+            'not a tour document' => json_encode(['schema' => 'something-else/1']),
+            'rooms not a list' => json_encode([
+                'schema' => \mod_vrroom\local\editor\editor_manager::DOC_SCHEMA,
+                'revision' => $revision,
+                'scenes' => ['a' => 1],
+            ]),
+        ];
+        foreach ($bad as $case => $documentjson) {
+            try {
+                editor_save::execute($this->cmid, $documentjson);
+                $this->fail('Saved: ' . $case);
+            } catch (\moodle_exception $e) {
+                $this->assert_reason_is_a_string($e, $case);
+            }
+        }
+
+        $submission = $this->assign->get_user_submission($this->student->id, true);
+        try {
+            tour_manager::add_practice_room($this->assign, $submission, 'kitchen', 'x');
+            $this->fail('An unknown practice photo was added.');
+        } catch (\moodle_exception $e) {
+            $this->assert_reason_is_a_string($e, 'unknown practice photo');
+        }
+    }
+
+    /**
+     * Assert that an errorinvalid exception's reason is one of the plugin's English strings.
+     *
+     * @param \moodle_exception $e The exception.
+     * @param string $case What was sent.
+     */
+    private function assert_reason_is_a_string(\moodle_exception $e, string $case): void {
+        $this->assertSame('errorinvalid', $e->errorcode, $case);
+        $strings = get_string_manager()->load_component_strings('assignsubmission_vrtour', 'en');
+        $this->assertContains($e->a, array_values($strings), $case . ': the reason "' . $e->a . '" is not a lang string');
+    }
+
+    /**
      * Without drafts, an editor save never changes a new submission: only the submission form hands it in.
      */
     public function test_save_without_drafts_keeps_new(): void {

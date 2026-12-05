@@ -156,6 +156,22 @@ trait tour_test_helper {
     }
 
     /**
+     * Many points of interest, each with a long text (4 KB), for the tests that there is no cap.
+     *
+     * @param int $count How many.
+     * @return array[]
+     */
+    protected function many_points(int $count): array {
+        $points = [];
+        for ($i = 1; $i <= $count; $i++) {
+            $point = $this->hotspot('p' . $i);
+            $point['content']['text'] = str_repeat('A long description of this point. ', 120);
+            $points[] = $point;
+        }
+        return $points;
+    }
+
+    /**
      * An editor document for a save.
      *
      * @param array $scenes The rooms.

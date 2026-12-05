@@ -45,6 +45,20 @@ final class tour_manager_test extends \advanced_testcase {
     }
 
     /**
+     * A restored tour has no size cap and no cap on the points of interest on one photo (owner, 2026-12-05): one
+     * photo with 600 points and over 2 MB of text is kept.
+     */
+    public function test_restorable_scenes_has_no_size_or_point_cap(): void {
+        $this->resetAfterTest();
+        $scene = $this->photo_scene('a1', $this->ref(1, 'room.jpg'), $this->many_points(600));
+        $json = json_encode([$scene]);
+        $this->assertGreaterThan(2097152, strlen($json));
+        $restored = tour_manager::restorable_scenes($json);
+        $this->assertNotNull($restored);
+        $this->assertSame([1, 600], tour_manager::counts($restored));
+    }
+
+    /**
      * A tour that breaks one of the editor's rules is refused.
      *
      * @param string $case Which bad tour.
@@ -59,9 +73,6 @@ final class tour_manager_test extends \advanced_testcase {
                 break;
             case 'notlist':
                 $json = json_encode(['a' => $scene]);
-                break;
-            case 'toolarge':
-                $json = str_repeat(' ', \mod_vrroom\local\editor\editor_manager::MAX_DOCUMENT_BYTES + 1);
                 break;
             case 'toomany':
                 $scenes = [];
@@ -99,7 +110,6 @@ final class tour_manager_test extends \advanced_testcase {
         return [
             'not JSON' => ['notjson'],
             'not a list' => ['notlist'],
-            'larger than the editor saves' => ['toolarge'],
             'more photos than any tour may have' => ['toomany'],
             'a room that is not a 360° photo' => ['notphoto'],
             'a kind of object a tour never holds' => ['kind'],

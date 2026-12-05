@@ -31,7 +31,7 @@ use mod_vrroom\local\scene\scene_validator;
  * photo in /N/variants/). The scenes name a file as {area: 'assets', itemid: N, filepath: '/', filename},
  * the same shape the room editor uses for an activity's uploads, so the editor works unchanged.
  *
- * The save path follows mod_vrroom's editor_manager::save (size, decode, lock, revision, validate,
+ * The save path follows mod_vrroom's editor_manager::save (decode, lock, revision, validate,
  * store, prune), with the rules of a tour added: every room a photo, only the allowed kinds of object,
  * and every file the student's own.
  *
@@ -52,14 +52,20 @@ final class tour_manager {
     /** @var string The table. */
     public const TABLE = 'assignsubmission_vrtour';
 
-    /** @var int Most photos a teacher may allow. */
+    /** @var int Top of the teacher's "Most photos in a tour" setting (kept by the owner, 2026-12-05). */
     public const MAX_PHOTOS = 20;
 
     /** @var int Most points of interest a teacher may require. */
     public const MAX_MINPOINTS = 100;
 
-    /** @var int Most uploads (folders) one submission may hold; unused ones are deleted on save. */
+    /**
+     * @var int Most uploads (folders) one submission may hold; unused ones are deleted on save. A disk-safety bound,
+     *      kept by the owner (2026-12-05), as uploads are stored before any save.
+     */
     public const MAX_UPLOADS = 200;
+
+    /** @var string Cookie set by the editor's "Hand in my tour" button for the done page (holds the cmid). */
+    public const HANDIN_COOKIE = 'assignsubmission_vrtour_handin';
 
     /** @var string[] The VR room editor labels a tour words its own way (see editor_labels()). */
     public const EDITOR_LABELS = [
@@ -392,9 +398,6 @@ final class tour_manager {
         if ($json === '') {
             return [];
         }
-        if (strlen($json) > editor_manager::MAX_DOCUMENT_BYTES) {
-            return null;
-        }
         try {
             $scenes = json_decode($json, true, 64, JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
@@ -509,9 +512,9 @@ final class tour_manager {
             'submissionid' => $submissionid,
             'readonly' => $readonly,
             'viewurl' => $submissionid ? self::view_url($cmid, $submissionid)->out(false) : '',
-            'maxdocumentbytes' => editor_manager::MAX_DOCUMENT_BYTES,
             'maxscenes' => $settings['maxphotos'],
-            'maxinteractables' => scene_validator::MAX_INTERACTABLES,
+            // No cap on the points of interest of one photo (owner, 2026-12-05): 0 is "no limit" to the editor.
+            'maxinteractables' => 0,
             'maxzones' => 0,
             'maxhints' => 0,
             'maxbytes' => self::max_bytes($assign, $settings),
@@ -570,20 +573,17 @@ final class tour_manager {
      * @param \stdClass $submission The assign_submission row (the caller checked it may be edited).
      * @param string $documentjson The vrroom-editdoc/1 document from the editor.
      * @return array ['revision', 'graphversion', 'scenesupdated', 'graphupdated', 'customised']
-     * @throws \moodle_exception errortoolarge, errorinvalid, errorconflict
+     * @throws \moodle_exception errorinvalid, errorconflict
      */
     public static function save(\assign $assign, \stdClass $submission, string $documentjson): array {
-        // 1. Size and shape.
-        if (strlen($documentjson) > editor_manager::MAX_DOCUMENT_BYTES) {
-            throw new \moodle_exception('errortoolarge', self::COMPONENT);
-        }
+        // 1. Shape. No size cap: a tour is the student's own work (owner, 2026-12-05); PHP's post_max_size bounds a request.
         try {
             $document = json_decode($documentjson, true, 64, JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
-            throw new \moodle_exception('errorinvalid', self::COMPONENT, '', 'document');
+            throw new \moodle_exception('errorinvalid', self::COMPONENT, '', get_string('invaliddocument', self::COMPONENT));
         }
         if (!is_array($document) || array_is_list($document) || ($document['schema'] ?? null) !== editor_manager::DOC_SCHEMA) {
-            throw new \moodle_exception('errorinvalid', self::COMPONENT, '', 'document');
+            throw new \moodle_exception('errorinvalid', self::COMPONENT, '', get_string('invaliddocument', self::COMPONENT));
         }
 
         $lock = self::lock((int)$submission->id);
@@ -597,7 +597,7 @@ final class tour_manager {
             // 3. Rooms.
             $scenes = $document['scenes'] ?? null;
             if (!is_array($scenes) || !array_is_list($scenes)) {
-                throw new \moodle_exception('errorinvalid', self::COMPONENT, '', 'scenes must be a list');
+                throw new \moodle_exception('errorinvalid', self::COMPONENT, '', get_string('invalidscenes', self::COMPONENT));
             }
             foreach ($scenes as $i => $scene) {
                 if (is_array($scene)) {
@@ -1046,7 +1046,7 @@ final class tour_manager {
     public static function add_practice_room(\assign $assign, \stdClass $submission, string $key, string $name): void {
         global $CFG;
         if (!in_array($key, self::PRACTICE_PHOTOS, true)) {
-            throw new \moodle_exception('errorinvalid', self::COMPONENT, '', 'practice photo');
+            throw new \moodle_exception('errorinvalid', self::COMPONENT, '', get_string('invalidpractice', self::COMPONENT));
         }
         $context = $assign->get_context();
         $submissionid = (int)$submission->id;

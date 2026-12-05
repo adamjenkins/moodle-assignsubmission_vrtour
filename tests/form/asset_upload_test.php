@@ -138,6 +138,30 @@ final class asset_upload_test extends \advanced_testcase {
     }
 
     /**
+     * A request that names no known kind is refused with a translated reason.
+     */
+    public function test_unknown_kind_reason_is_translated(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $assign = $this->create_tour_assign($course);
+        $this->setUser($student);
+
+        $form = new asset_upload(null, null, 'post', '', [], true, [
+            'cmid' => (int)$assign->get_course_module()->id,
+            'kind' => 'bogus',
+        ]);
+        try {
+            $form->process_dynamic_submission();
+            $this->fail('An upload of an unknown kind was stored.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('errorinvalid', $e->errorcode);
+            $strings = get_string_manager()->load_component_strings('assignsubmission_vrtour', 'en');
+            $this->assertContains($e->a, array_values($strings), 'The reason "' . $e->a . '" is not a lang string');
+        }
+    }
+
+    /**
      * A kind the teacher does not allow is refused.
      */
     public function test_kind_not_allowed(): void {

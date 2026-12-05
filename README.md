@@ -7,13 +7,13 @@ grade the tour with everything the Assignment already offers: due dates, extensi
 group submissions, rubrics and marking guides, feedback and notifications.
 
 Students build the tour in the room editor of the VR room activity, and the tour is shown in VR
-room's built-in viewer (computer, phone or VR headset, with a list view when a browser cannot
-show 3D).
+room's built-in viewer (computer or phone, with a list view when a browser cannot show 3D). The
+viewer also offers WebXR on a VR headset; that has not been tested with this plugin.
 
 ## Requirements
 
-- Moodle 5.2 or 5.3 (`$plugin->supported = [502, 503]`).
-- [VR room](https://github.com/adamjenkins/moodle-mod_vrroom) (`mod_vrroom`) 0.2.0 (2026112700) or later,
+- Moodle 5.3 (`$plugin->supported = [503, 503]`).
+- [VR room](https://github.com/adamjenkins/moodle-mod_vrroom) (`mod_vrroom`) version 2026120202 or later,
   with its bundled built-in viewer (`vrroomruntime_builtin`) 2026101100 or later. VR room provides
   the 360° photo rooms, the room editor and the viewer; a VR room activity is not needed in the course.
 - The PHP GD extension (Moodle requires it) to make the smaller copies of each photo.
@@ -57,9 +57,12 @@ Assignment settings (in the *Submission types* section, when Virtual tour is tic
   my submission*) returns to the assignment page with a note on what is left: submit the draft, or,
   without drafts, save the submission form to hand the tour in.
 - The submission summary says whether the tour has enough points of interest to be handed in.
-  Graders see it in the submissions table and the grader, where the expanded tour starts with a
+  Graders see it in the submissions table and the grader. The tour comes first, followed by a
   readable outline (each photo, its points of interest with their text, its links, and any photo no
-  link reaches) above the 3D viewer. The full-page viewer leads graders back to grading.
+  link reaches). The full-page viewer leads graders back to grading.
+- A tour has no size cap and no cap on the points of interest on one photo. The teacher sets the
+  most photos (1 to 20), the points of interest needed, the media allowed and the largest file; a
+  student can upload at most 200 files to one submission.
 - Storage: one row per submission in `assignsubmission_vrtour` (the rooms as JSON) and the files in
   the `tour` file area, one folder per upload, with the smaller copies of a photo in its `variants/`
   folder. Files no room uses are deleted when the tour is saved.

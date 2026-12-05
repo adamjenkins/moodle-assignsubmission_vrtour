@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>practice</location>
+    <name>Poly Haven practice photos</name>
+    <description>Three 360° photos students can start a tour with: scaled-down copies (2048 × 1024) of the Poly Haven HDRIs Hall of Mammals (Oliksiy Yakovlyev), Music Hall 02 and Old Hall (Sergej Majboroda). Credits in practice/README.md.</description>
+    <version>2026-11-26</version>
+    <license>CC0</license>
+    <licenseversion>1.0</licenseversion>
+    <repository>https://polyhaven.com/hdris</repository>
+  </library>
+  <library>
+    <location>pix/practice</location>
+    <name>Poly Haven practice photo thumbnails</name>
+    <description>Crops of the same three Poly Haven photos, shown on the tour's start card.</description>
+    <version>2026-11-26</version>
+    <license>CC0</license>
+    <licenseversion>1.0</licenseversion>
+    <repository>https://polyhaven.com/hdris</repository>
+  </library>
+</libraries>

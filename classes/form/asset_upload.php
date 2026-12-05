@@ -141,7 +141,12 @@ class asset_upload extends \core_form\dynamic_form {
     public function process_dynamic_submission() {
         $kind = $this->get_kind();
         if ($kind === '') {
-            throw new \moodle_exception('errorinvalid', 'assignsubmission_vrtour', '', 'file kind');
+            throw new \moodle_exception(
+                'errorinvalid',
+                'assignsubmission_vrtour',
+                '',
+                get_string('invalidkind', 'assignsubmission_vrtour')
+            );
         }
         $assign = $this->get_assign();
         $submission = tour_manager::require_editable_submission($assign);

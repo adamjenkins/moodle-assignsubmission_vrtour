@@ -12,11 +12,11 @@ description: |
   guides, feedback and notifications.
 
   Students build the tour in VR room's room editor, and the tour is shown in
-  VR room's built-in viewer (computer, phone or VR headset, with a list view
-  when a browser cannot show 3D). Teachers choose the most photos, the fewest
+  VR room's built-in viewer (computer or phone, with a list view when a
+  browser cannot show 3D; VR headsets not yet tested). Teachers choose the most photos, the fewest
   points of interest and which media are allowed for each assignment.
 
-  Requires VR room (mod_vrroom). Moodle 5.2 and 5.3. BETA.
+  Requires VR room (mod_vrroom). Moodle 5.3. BETA.
 labels:
   # Disclosure labels (RFC §4.7):
   #   fully-free | freemium | paid-service | external-account
