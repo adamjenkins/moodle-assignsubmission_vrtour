@@ -120,6 +120,8 @@ final class editor_services_test extends \advanced_testcase {
         $this->assertSame([
             ['kind' => 'scenes', 'label' => get_string('requirementphotos', 'assignsubmission_vrtour'), 'max' => 10],
             ['kind' => 'pointsofinterest', 'label' => get_string('requirementpoints', 'assignsubmission_vrtour'), 'min' => 1],
+            // Shown while editing: how many photos a visitor can reach by links from the start (mod_vrroom counts it).
+            ['kind' => 'reachable', 'label' => get_string('requirementphotos', 'assignsubmission_vrtour')],
         ], $loaded['info']['requirements']);
         $this->assertSame(tour_manager::done_url($this->cmid)->out(false), $loaded['info']['exit']['url']);
         // The tour's own words for the editor's labels.

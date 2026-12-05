@@ -545,6 +545,9 @@ final class tour_manager {
                 'min' => $settings['minpoints'],
             ];
         }
+        // Shown as "Photos 3 of 4 reachable from the start": mod_vrroom's editor counts the photos a visitor can reach by
+        // links from the first one, live (its 'reachable' kind, 2026120500). Shown, never a condition to hand in.
+        $info['requirements'][] = ['kind' => 'reachable', 'label' => get_string('requirementphotos', self::COMPONENT)];
         if (!$readonly) {
             $info['exit'] = [
                 'label' => get_string('backtosubmission', self::COMPONENT),
