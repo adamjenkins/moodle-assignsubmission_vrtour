@@ -3,6 +3,53 @@
 All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.2] - 2026-12-06
+
+### Added
+
+- "Hand in my tour" in the editor's tip row once the tour is ready (`assign_submission_vrtour::leave_target()`,
+  `can_hand_in_from_editor()`, `tour_manager::HANDIN_COOKIE`). It leaves through the editor's own exit, which saves
+  first, then goes to core's `view.php?action=submit` confirmation (drafts on) or the submission form (drafts off).
+  Not offered when another submission plugin is enabled, the submission is locked or closed, or it is submitted.
+  The amber next-step ring marks it. Strings `handintour`, `tipreadyhandin`.
+- The editor's requirements gain a `reachable` item ("Photos N of M reachable from the start"), counted live by
+  mod_vrroom's editor. Shown only, never a condition to hand in.
+- `thirdpartylibs.xml` for the CC0 practice photos (`practice/`, `pix/practice/`).
+
+### Changed
+
+- Moodle 5.3 only: `requires` 2026100500, `supported` [503, 503]; `composer.json` `moodle/moodle` `>=5.3 <5.4`.
+- Requires `mod_vrroom` 2026120500 (0.2.6); `composer.json` requires `adamjenkins/moodle-mod_vrroom` `^0.2.6`.
+- No cap on a tour's size or on the points of interest of one photo (owner, 2026-12-05). The 2 MB document check in
+  `tour_manager::save()` and `restorable_scenes()` is removed. The editor is told `maxinteractables` 0 (no limit),
+  and the plugin no longer reads mod_vrroom's deprecated `MAX_DOCUMENT_BYTES` and `MAX_INTERACTABLES`. String
+  `errortoolarge` removed. Kept: `MAX_UPLOADS` 200 and the teacher's 1-20 photos.
+- README: the grader's outline comes after the tour; VR headsets are not yet tested (README and `.camp/listing.yml`).
+
+### Fixed
+
+- The reasons given with `errorinvalid` for a malformed request are lang strings (`invaliddocument`, `invalidkind`,
+  `invalidpractice`, `invalidscenes`) instead of English fragments.
+- The editor's next-step tips are cleaned with `clean_text()` and reach the inline script as JSON with
+  `JSON_HEX_TAG`, `JSON_HEX_AMP`, `JSON_HEX_APOS` and `JSON_HEX_QUOT`.
+- The start card hides the editor it covers: at 1.5x zoom the editor's button and panel edges showed through.
+- Phones: "Hand in my tour" wraps under the tip's text at full width instead of squeezing it.
+
+### Tests
+
+- New: `editor_services_test::test_refusal_reasons_are_translated`, `test_no_size_or_point_cap`;
+  `asset_upload_test::test_unknown_kind_reason_is_translated`; `locallib_test::test_editor_tips_are_cleaned`,
+  `test_hand_in_from_the_editor`; `tour_manager_test::test_restorable_scenes_has_no_size_or_point_cap`.
+  `test_load_and_save_own_tour` asserts the reachable item. The `toolarge` case of
+  `test_restorable_scenes_refuses_a_bad_tour` is removed along with the cap.
+- Each bug fix's test was run once against 0.2.1 and failed on the bug itself, then passed. On Moodle 5.3.2 the
+  suite gives OK (55 tests, 288 assertions) and Behat `@assignsubmission_vrtour` passes 1 scenario, 28 steps.
+
+### Known gaps
+
+- VR headsets, real recorded voice audio in a tour, and Firefox are untested.
+- No issues or pull requests were reported on GitHub for this release.
+
 ## [0.2.1] - 2026-12-01
 
 ### Changed
