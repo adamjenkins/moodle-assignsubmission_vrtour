@@ -18,7 +18,15 @@
 }
 
 .assignsubmission_vrtour-editorwrap.is-empty {
+    display: grid;
     min-height: 40rem;
+}
+
+/* While the card shows, it and the editor share one grid cell: the page is as tall as the taller of the two,
+   so the card's whole text shows (as an absolute layer it was cut at the box's height). */
+.assignsubmission_vrtour-editorwrap.is-empty > * {
+    grid-area: 1 / 1;
+    min-width: 0;
 }
 
 /* The covered editor is hidden while the card shows: at fractional zoom (1.5x) its button and panel edges
@@ -28,6 +36,8 @@
 }
 
 .assignsubmission_vrtour-editorwrap.is-empty .assignsubmission_vrtour-start {
+    position: relative;
+    overflow: visible;
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
@@ -65,6 +75,13 @@ body.assignsubmission-vrtour-empty .assignsubmission_vrtour-guide {
     height: 1rem;
     border: 2px solid var(--bs-secondary-color);
     border-radius: 50%;
+}
+
+/* The ticked item's icon lines up with the open item's circle: core's .icon adds its own right margin. */
+.assignsubmission_vrtour-checklist .icon {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
 }
 
 .assignsubmission_vrtour-thumb {

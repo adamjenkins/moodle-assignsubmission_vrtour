@@ -188,4 +188,24 @@ final class tour_manager_test extends \advanced_testcase {
         $this->expectException(\moodle_exception::class);
         tour_manager::add_practice_room($assign, $submission, 'musichall', 'Practice: Music hall');
     }
+
+    /**
+     * The editor's "This photo" panel shows the photo from the asset's previewurl (mod_vrroom 0.2.6, 65080a7):
+     * the phone-sized copy, or the photo itself when it is no wider. Without it the student sees a placeholder.
+     */
+    public function test_photo_assets_carry_a_preview_url(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $assign = $this->create_tour_assign($course);
+        $this->setUser($student);
+        $submission = tour_manager::require_editable_submission($assign);
+        tour_manager::add_practice_room($assign, $submission, 'museum', 'Practice: Museum hall');
+
+        $assets = tour_manager::list_assets($assign->get_context(), (int)$submission->id);
+        $this->assertCount(1, $assets);
+        $this->assertTrue($assets[0]['panorama']);
+        $this->assertArrayHasKey('previewurl', $assets[0]);
+        $this->assertStringContainsString('/assignsubmission_vrtour/tour/' . $submission->id . '/1/', $assets[0]['previewurl']);
+    }
 }

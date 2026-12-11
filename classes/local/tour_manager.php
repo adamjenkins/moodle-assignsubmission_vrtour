@@ -111,7 +111,10 @@ final class tour_manager {
     }
 
     /**
-     * This plugin in an assignment, which must have it enabled.
+     * This plugin in an assignment, which must have it enabled, on a site where an admin has not disabled it.
+     *
+     * is_enabled() is the assignment's own switch; is_visible() is the site's (Manage assignment submission
+     * plugins), which core's plugin pages do not check for us.
      *
      * @param \assign $assign The assignment.
      * @return \assign_submission_vrtour
@@ -121,7 +124,7 @@ final class tour_manager {
         global $CFG;
         require_once($CFG->dirroot . '/mod/assign/submission/vrtour/locallib.php');
         $plugin = $assign->get_submission_plugin_by_type('vrtour');
-        if (!$plugin instanceof \assign_submission_vrtour || !$plugin->is_enabled()) {
+        if (!$plugin instanceof \assign_submission_vrtour || !$plugin->is_enabled() || !$plugin->is_visible()) {
             throw new \moodle_exception('errornotenabled', self::COMPONENT);
         }
         return $plugin;
@@ -314,20 +317,60 @@ final class tour_manager {
     }
 
     /**
-     * Whether the current user may view a submission (as assignsubmission_file_pluginfile decides).
+     * Whether the current user may view a submission: one of this assignment, which core lets them see
+     * (assignsubmission_file_pluginfile's checks), within the groups the grading page shows them.
      *
      * @param \assign $assign The assignment.
      * @param \stdClass $submission The assign_submission row.
      * @return bool
      */
     public static function can_view(\assign $assign, \stdClass $submission): bool {
+        global $USER;
         if ((int)$assign->get_instance()->id !== (int)$submission->assignment) {
             return false;
         }
         if ($assign->get_instance()->teamsubmission) {
-            return $assign->can_view_group_submission((int)$submission->groupid);
+            if (!$assign->can_view_group_submission((int)$submission->groupid)) {
+                return false;
+            }
+        } else if (!$assign->can_view_submission((int)$submission->userid)) {
+            return false;
         }
-        return $assign->can_view_submission((int)$submission->userid);
+        // Their own tour (or their group's), of any attempt.
+        if (!$assign->get_instance()->teamsubmission && (int)$submission->userid === (int)$USER->id) {
+            return true;
+        }
+        if ($assign->get_instance()->teamsubmission) {
+            $own = self::own_submission($assign, (int)$USER->id, false);
+            if ($own && (int)$own->groupid === (int)$submission->groupid) {
+                return true;
+            }
+        }
+        return self::in_allowed_groups($assign, $submission);
+    }
+
+    /**
+     * Whether someone else's submission is in a group the current user may see, by the rule of the grading page:
+     * in separate groups, without moodle/site:accessallgroups, only the groups they are in.
+     *
+     * @param \assign $assign The assignment.
+     * @param \stdClass $submission The assign_submission row.
+     * @return bool
+     */
+    private static function in_allowed_groups(\assign $assign, \stdClass $submission): bool {
+        $cm = $assign->get_course_module();
+        if (
+            groups_get_activity_groupmode($cm) != SEPARATEGROUPS
+                || has_capability('moodle/site:accessallgroups', $assign->get_context())
+        ) {
+            return true;
+        }
+        $allowed = array_keys(groups_get_activity_allowed_groups($cm));
+        if ($assign->get_instance()->teamsubmission) {
+            return in_array((int)$submission->groupid, array_map('intval', $allowed), true);
+        }
+        $theirs = array_keys(groups_get_all_groups((int)$cm->course, (int)$submission->userid, (int)$cm->groupingid, 'g.id'));
+        return (bool)array_intersect($allowed, $theirs);
     }
 
     /**
@@ -1148,7 +1191,7 @@ final class tour_manager {
      * @param \stored_file $file A file directly in /N/.
      * @param string|null $kind The kind to report (the upload form says 'panorama'); null takes it from the name.
      * @return array {area: 'assets', itemid: N, filepath: '/', filename, url, mimetype, kind, filesize, panorama?,
-     *     thumburl?, variants?: {mobile}}
+     *     thumburl?, variants?: {mobile}, previewurl?}
      */
     public static function asset_entry(\stored_file $file, ?string $kind = null): array {
         $entry = [
@@ -1173,6 +1216,8 @@ final class tour_manager {
             }
             if ($mobile !== null) {
                 $entry['variants'] = ['mobile' => $mobile];
+                // What the editor's "This photo" panel shows from mod_vrroom 0.2.6 on (65080a7).
+                $entry['previewurl'] = $mobile;
             }
         }
         return $entry;

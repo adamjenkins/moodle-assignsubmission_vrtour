@@ -26,7 +26,7 @@
 /**
  * Serve the files of a tour: the photos (and their smaller copies) and the media of its points.
  *
- * The access checks are those of assignsubmission_file_pluginfile. Raster images are shown inline
+ * The access checks are those of the viewer page (tour_manager::can_view()). Raster images are shown inline
  * so the viewer can use them; everything else follows mod_vrroom's rule and is sent as a download.
  *
  * @param stdClass $course The course.
@@ -55,13 +55,14 @@ function assignsubmission_vrtour_pluginfile($course, $cm, context $context, $fil
     require_once($CFG->dirroot . '/mod/assign/locallib.php');
     $assign = new assign($context, $cm, $course);
 
-    if ($assign->get_instance()->id != $record->assignment) {
+    // The plugin on in this assignment and on the site, and the tour one this user may see: the checks of the
+    // viewer page and the editor's load, groups included.
+    try {
+        \assignsubmission_vrtour\local\tour_manager::get_plugin($assign);
+    } catch (\moodle_exception $e) {
         return false;
     }
-    if ($assign->get_instance()->teamsubmission && !$assign->can_view_group_submission($record->groupid)) {
-        return false;
-    }
-    if (!$assign->get_instance()->teamsubmission && !$assign->can_view_submission($record->userid)) {
+    if (!\assignsubmission_vrtour\local\tour_manager::can_view($assign, $record)) {
         return false;
     }
 

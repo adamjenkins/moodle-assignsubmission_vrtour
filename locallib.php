@@ -383,6 +383,10 @@ class assign_submission_vrtour extends assign_submission_plugin {
      * The files of the tour, for download-all and portfolios: every upload (not the smaller copies)
      * and the tour itself as tour.json.
      *
+     * Each upload is named "<upload number>-<file name>" (tour.json names it by that number and name). Core's
+     * download keeps only each name's last part (mod/assign/classes/downloader.php), so a folder in the name
+     * would let two uploads of the same name overwrite each other.
+     *
      * @param stdClass $submission The submission.
      * @param stdClass $user The user record (unused).
      * @return array Files indexed by name; tour.json as [content].
@@ -408,11 +412,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
             if (tour_manager::upload_number($file) === null) {
                 continue;
             }
-            if (isset($submission->exportfullpath) && $submission->exportfullpath == false) {
-                $result[$file->get_filename()] = $file;
-            } else {
-                $result[ltrim($file->get_filepath(), '/') . $file->get_filename()] = $file;
-            }
+            $result[tour_manager::upload_number($file) . '-' . $file->get_filename()] = $file;
         }
         return $result;
     }
@@ -430,7 +430,10 @@ class assign_submission_vrtour extends assign_submission_plugin {
         if ($showviewlink) {
             $url = tour_manager::view_url((int)$this->assignment->get_course_module()->id, (int)$submission->id);
             $html .= ' ' . html_writer::link($url, get_string('opentour', 'assignsubmission_vrtour'));
-            $html .= $this->readiness_html(tour_manager::scenes(tour_manager::get_row((int)$submission->id)));
+            $html .= $this->readiness_html(
+                tour_manager::scenes(tour_manager::get_row((int)$submission->id)),
+                $submission->status === ASSIGN_SUBMISSION_STATUS_SUBMITTED
+            );
         }
         return $html;
     }
@@ -452,12 +455,14 @@ class assign_submission_vrtour extends assign_submission_plugin {
     }
 
     /**
-     * Whether the tour could be handed in now, as a short line with an icon.
+     * Whether the tour could be handed in now, as a short line with an icon; for a tour already handed in,
+     * whether it has what the assignment asks for.
      *
      * @param array $scenes The tour's rooms.
+     * @param bool $handedin Whether the submission is handed in.
      * @return string HTML.
      */
-    private function readiness_html(array $scenes): string {
+    private function readiness_html(array $scenes, bool $handedin = false): string {
         global $OUTPUT;
 
         [$photos, $points] = tour_manager::counts($scenes);
@@ -468,10 +473,10 @@ class assign_submission_vrtour extends assign_submission_plugin {
             $text = get_string('checknophoto', 'assignsubmission_vrtour');
         } else if ($points < $min) {
             $ok = false;
-            $text = get_string('checkshort', 'assignsubmission_vrtour', $a);
+            $text = get_string($handedin ? 'checkhandedinshort' : 'checkshort', 'assignsubmission_vrtour', $a);
         } else if ($min > 0) {
             $ok = true;
-            $text = get_string('checkok', 'assignsubmission_vrtour', $a);
+            $text = get_string($handedin ? 'checkhandedin' : 'checkok', 'assignsubmission_vrtour', $a);
         } else {
             return '';
         }
@@ -621,10 +626,17 @@ class assign_submission_vrtour extends assign_submission_plugin {
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         );
         $scenes = tour_manager::scenes(tour_manager::get_row((int)$submission->id));
+        // The captions grow with the tour (names, links, translated words), so they travel in the page like the
+        // config, never as js_call_amd() arguments (core warns past 1024 characters).
+        $captionsid = $rootid . '-captions';
+        $captions = json_encode(
+            (object)$this->captions($scenes),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+        );
         $PAGE->requires->js_call_amd('assignsubmission_vrtour/viewer', 'init', [[
             'rootid' => $rootid,
             'configid' => $configid,
-            'captions' => $this->captions($scenes),
+            'captionsid' => $captionsid,
         ]]);
 
         // The tour first, then the outline: open for graders, folded for the student, who made it.
@@ -632,6 +644,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
         $stage = $OUTPUT->render_from_template('assignsubmission_vrtour/stage', ['rootid' => $rootid]);
         return $stage .
             html_writer::tag('script', $json, ['type' => 'application/json', 'id' => $configid]) .
+            html_writer::tag('script', $captions, ['type' => 'application/json', 'id' => $captionsid]) .
             $this->outline_html($scenes, (int)$submission->id, $grader);
     }
 

@@ -122,10 +122,10 @@ const followScenes = (root, stage, captions) => {
  * @param {Object} options
  * @param {string} options.rootid Id of the viewer's root element.
  * @param {string} options.configid Id of the script element holding the config JSON.
- * @param {Object} [options.captions] {sceneid: {title, cue}} for the caption over the viewer.
+ * @param {string} [options.captionsid] Id of the script element holding the captions JSON, {sceneid: {title, cue}}.
  * @returns {Promise|undefined}
  */
-export const init = ({rootid, configid, captions = {}}) => {
+export const init = ({rootid, configid, captionsid = ''}) => {
     const root = document.getElementById(rootid);
     const holder = document.getElementById(configid);
     if (!root || !holder) {
@@ -141,9 +141,19 @@ export const init = ({rootid, configid, captions = {}}) => {
     if (!config || typeof config !== 'object') {
         return undefined;
     }
+    // The captions sit in the page as JSON (they grow with the tour); without them the viewer still runs.
+    let captions = {};
+    const captionsholder = captionsid ? document.getElementById(captionsid) : null;
+    if (captionsholder) {
+        try {
+            captions = JSON.parse(captionsholder.textContent || '{}') || {};
+        } catch (error) {
+            captions = {};
+        }
+    }
     const stage = root.closest('[data-region="assignsubmission_vrtour-stage"]');
     if (stage) {
-        followScenes(root, stage, captions || {});
+        followScenes(root, stage, captions);
     }
     return Promise.resolve(initStandalone({rootid: rootid, config: config})).catch(Notification.exception);
 };

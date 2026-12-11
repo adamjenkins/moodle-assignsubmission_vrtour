@@ -229,8 +229,9 @@ final class locallib_test extends \advanced_testcase {
 
         $files = $plugin->get_files($submission, $student);
         $this->assertArrayHasKey('tour.json', $files);
-        $this->assertArrayHasKey('1/room.jpg', $files);
-        $this->assertArrayNotHasKey('1/variants/mobile.jpg', $files);
+        $this->assertArrayHasKey('1-room.jpg', $files);
+        $this->assertArrayNotHasKey('1-mobile.jpg', $files);
+        $this->assertCount(2, $files);
 
         $showviewlink = false;
         $summary = $plugin->view_summary($submission, $showviewlink);
@@ -456,5 +457,88 @@ final class locallib_test extends \advanced_testcase {
         $assign = $this->create_tour_assign($course, ['submissiondrafts' => 0]);
         $this->give_tour($assign, $student, 1);
         $this->assertSame('editsubmission', $target($assign, true)[0]);
+    }
+
+    /**
+     * The viewer's per-photo captions grow with the tour (names, links, translated words), so they are not
+     * passed as js_call_amd() arguments, which core limits to 1024 characters with developer debugging.
+     */
+    public function test_viewer_captions_stay_out_of_js_call_amd(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        set_debugging(DEBUG_DEVELOPER);
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $assign = $this->create_tour_assign($course, ['assignsubmission_vrtour_maxphotos' => 12]);
+        $plugin = $assign->get_submission_plugin_by_type('vrtour');
+        $this->setUser($student);
+        $submission = $this->give_tour($assign, $student, 1);
+        $ref = $this->ref(1, 'room.jpg');
+        $scenes = [];
+        for ($i = 1; $i <= 12; $i++) {
+            $scene = $this->photo_scene('s' . $i, $ref, [$this->hotspot('h' . $i)]);
+            $scene['name'] = 'The east wing of the old library, upper gallery ' . $i;
+            $scenes[] = $scene;
+        }
+        tour_manager::store($assign, $submission, $scenes);
+
+        $PAGE = new \moodle_page();
+        $PAGE->set_url('/mod/assign/view.php', ['id' => $assign->get_course_module()->id]);
+        $PAGE->set_context($assign->get_context());
+        $view = $plugin->view($submission);
+        $this->assertDebuggingNotCalled();
+        // The captions still reach the page, in its JSON.
+        $this->assertStringContainsString('The east wing of the old library, upper gallery 12', $view);
+    }
+
+    /**
+     * "Download submissions" keeps every upload, also two with the same name: core keeps only each file's
+     * basename (mod/assign/classes/downloader.php), with folders or without.
+     */
+    public function test_download_keeps_uploads_of_the_same_name(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $assign = $this->create_tour_assign($course);
+        $plugin = $assign->get_submission_plugin_by_type('vrtour');
+        $this->setUser($student);
+        $submission = $this->give_tour($assign, $student, 1);
+        $this->add_upload($assign, $submission, 2, 'room.jpg', $this->jpeg(1024, 512));
+        tour_manager::store($assign, $submission, [
+            $this->photo_scene('a', $this->ref(1, 'room.jpg')),
+            $this->photo_scene('b', $this->ref(2, 'room.jpg')),
+        ]);
+
+        foreach ([true, false] as $fullpath) {
+            $submission->exportfullpath = $fullpath;
+            $files = $plugin->get_files($submission, $student);
+            unset($files['tour.json']);
+            $names = array_map('basename', array_keys($files));
+            $this->assertCount(2, $files);
+            $this->assertCount(2, array_unique($names), 'Uploads overwrite each other in the ZIP: ' . implode(', ', $names));
+        }
+    }
+
+    /**
+     * A tour that is handed in no longer says it is "Ready to hand in", for the student or the graders.
+     */
+    public function test_handed_in_tour_is_not_called_ready_to_hand_in(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $assign = $this->create_tour_assign($course, ['assignsubmission_vrtour_minpoints' => 3]);
+        $plugin = $assign->get_submission_plugin_by_type('vrtour');
+        $this->setUser($student);
+        $submission = $this->give_tour($assign, $student, 4);
+        $DB->set_field('assign_submission', 'status', ASSIGN_SUBMISSION_STATUS_SUBMITTED, ['id' => $submission->id]);
+        $submission->status = ASSIGN_SUBMISSION_STATUS_SUBMITTED;
+
+        $showviewlink = false;
+        $summary = $plugin->view_summary($submission, $showviewlink);
+        $ready = get_string('checkok', 'assignsubmission_vrtour', (object)['points' => 4, 'min' => 3]);
+        $this->assertStringNotContainsString(s($ready), $summary);
+        $handedin = get_string('checkhandedin', 'assignsubmission_vrtour', (object)['points' => 4, 'min' => 3]);
+        $this->assertStringContainsString(s($handedin), $summary);
     }
 }

@@ -66,8 +66,11 @@ Assignment settings (in the *Submission types* section, when Virtual tour is tic
 - Storage: one row per submission in `assignsubmission_vrtour` (the rooms as JSON) and the files in
   the `tour` file area, one folder per upload, with the smaller copies of a photo in its `variants/`
   folder. Files no room uses are deleted when the tour is saved.
-- Download all submissions includes each tour's files and the tour itself as `tour.json`.
+- Download all submissions includes each tour's files, named `<upload number>-<file name>` (the number `tour.json` uses), and the tour itself as `tour.json`.
 - Privacy provider, backup and restore are included.
+- Who sees a tour: its student (or group) and the graders, within the groups the Submissions page shows them in
+  separate groups mode. The viewer, the editor's load and the tour's files check the same. Nothing of the plugin
+  works while an admin has disabled it under Manage assignment submission plugins.
 
 ## Licence
 
