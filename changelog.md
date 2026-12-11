@@ -3,6 +3,35 @@
 All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.3] - 2026-12-11
+
+From the 2026-12-11 Marketplace round's audit and walkthrough; no reported issues. Dependencies unchanged
+(`mod_vrroom` 2026120500 / `^0.2.6`, `vrroomruntime_builtin` 2026101100).
+
+### Security
+
+- Separate groups: `tour_manager::can_view()` adds the grading page's group rule (no `moodle/site:accessallgroups`:
+  only the user's groups; their own tour always). The viewer page, `editor_load` and `assignsubmission_vrtour_pluginfile()`
+  all use it; pluginfile no longer has its own copy of the checks.
+- A plugin disabled site-wide: `tour_manager::get_plugin()` also requires `is_visible()`, so `editor_load`,
+  `editor_save`, the upload form, the viewer and pluginfile refuse (`errornotenabled`).
+
+### Fixed
+
+- `get_files()` names each upload `<upload number>-<file name>` in both export modes: core keeps only each name's last
+  part (`mod/assign/classes/downloader.php`), so two uploads of the same name overwrote each other.
+- Photo assets carry `previewurl` (the phone copy), which mod_vrroom 0.2.6's editor shows in "This photo".
+- A handed-in submission's readiness line uses `checkhandedin` / `checkhandedinshort` (new strings).
+- The viewer's captions travel as JSON in a `<script type="application/json">` element, not as `js_call_amd()`
+  arguments (core's 1024-character developer warning); `amd/build` rebuilt.
+- CSS: while the editor is empty its wrap is a one-cell grid and the start card is `position: relative`, so the page
+  grows to the card; `.assignsubmission_vrtour-checklist .icon` has no extra margin.
+
+### Added
+
+- `tests/access_test.php`: separate groups, another course's ids and the site-wide switch, by each of the viewer,
+  `editor_load` and pluginfile; tests for the download names, the captions, the handed-in wording and `previewurl`.
+
 ## [0.2.2] - 2026-12-06
 
 ### Added
