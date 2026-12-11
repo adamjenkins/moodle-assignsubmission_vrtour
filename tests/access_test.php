@@ -38,6 +38,9 @@ use assignsubmission_vrtour\tests\tour_test_helper;
 final class access_test extends \advanced_testcase {
     use tour_test_helper;
 
+    /** @var string The last refusal of can_load() or can_open(), for failure messages. */
+    private string $lasterror = '';
+
     /**
      * Load and require lib.php for the pluginfile callback.
      */
@@ -65,13 +68,17 @@ final class access_test extends \advanced_testcase {
     }
 
     /**
-     * Ask pluginfile for a submission's photo through an assignment's context, as the current user.
+     * Whether pluginfile refuses a submission's photo through an assignment's context, as the current user.
+     *
+     * Only refusals are asked of pluginfile itself: a file it allows is really sent, which closes PHPUnit's output
+     * buffers (core's own pluginfile tests ask only for refusals too). What it allows is tour_manager::can_view()
+     * after the plugin check, which the allowed cases assert through file_allowed().
      *
      * @param \assign $assign The assignment of the URL (its context).
      * @param int $itemid The item id in the URL (a submission id).
-     * @return bool Whether the file was sent.
+     * @return bool Whether it refused, sending nothing.
      */
-    private function fetch_file(\assign $assign, int $itemid): bool {
+    private function file_refused(\assign $assign, int $itemid): bool {
         [$course, $cm] = get_course_and_cm_from_cmid($assign->get_course_module()->id, 'assign');
         ob_start();
         try {
@@ -87,7 +94,21 @@ final class access_test extends \advanced_testcase {
         } finally {
             $output = ob_get_clean();
         }
-        return $result !== false && $output !== '';
+        return $result === false && $output === '';
+    }
+
+    /**
+     * Whether pluginfile's checks let the current user have a submission's files.
+     *
+     * @param \assign $assign The assignment of the URL.
+     * @param int $itemid The submission id.
+     * @return bool
+     */
+    private function file_allowed(\assign $assign, int $itemid): bool {
+        global $DB;
+        $fresh = tour_manager::get_assign((int)$assign->get_course_module()->id);
+        tour_manager::get_plugin($fresh);
+        return tour_manager::can_view($fresh, $DB->get_record('assign_submission', ['id' => $itemid], '*', MUST_EXIST));
     }
 
     /**
@@ -98,10 +119,15 @@ final class access_test extends \advanced_testcase {
      * @return bool
      */
     private function can_load(\assign $assign, int $submissionid): bool {
+        global $PAGE;
+        $this->lasterror = '';
+        // A fresh page, as each web service request has: the viewer checks before this one start output.
+        $PAGE = new \moodle_page();
         try {
             editor_load::execute((int)$assign->get_course_module()->id, $submissionid);
             return true;
         } catch (\moodle_exception $e) {
+            $this->lasterror = $e->errorcode . ': ' . $e->getMessage();
             return false;
         }
     }
@@ -115,12 +141,14 @@ final class access_test extends \advanced_testcase {
      */
     private function can_open(\assign $assign, int $sid): bool {
         global $PAGE;
+        $this->lasterror = '';
         $PAGE = new \moodle_page();
         $PAGE->set_url('/mod/assign/view.php', ['id' => $assign->get_course_module()->id]);
         try {
             $this->open_viewer($assign, $sid);
             return true;
         } catch (\moodle_exception $e) {
+            $this->lasterror = $e->errorcode . ': ' . $e->getMessage();
             return false;
         }
     }
@@ -152,20 +180,20 @@ final class access_test extends \advanced_testcase {
         $this->setUser($ta);
         $this->assertFalse($this->can_open($assign, (int)$subb->id), 'viewer: Group B for a Group A teacher');
         $this->assertFalse($this->can_load($assign, (int)$subb->id), 'editor_load: Group B for a Group A teacher');
-        $this->assertFalse($this->fetch_file($assign, (int)$subb->id), 'pluginfile: Group B for a Group A teacher');
-        $this->assertTrue($this->can_open($assign, (int)$suba->id), 'viewer: own group');
-        $this->assertTrue($this->can_load($assign, (int)$suba->id), 'editor_load: own group');
-        $this->assertTrue($this->fetch_file($assign, (int)$suba->id), 'pluginfile: own group');
+        $this->assertTrue($this->file_refused($assign, (int)$subb->id), 'pluginfile: Group B for a Group A teacher');
+        $this->assertTrue($this->can_open($assign, (int)$suba->id), 'viewer: own group; ' . $this->lasterror);
+        $this->assertTrue($this->can_load($assign, (int)$suba->id), 'editor_load: own group; ' . $this->lasterror);
+        $this->assertTrue($this->file_allowed($assign, (int)$suba->id), 'pluginfile: own group');
 
         $this->setUser($editing);
-        $this->assertTrue($this->can_open($assign, (int)$subb->id), 'viewer: all groups');
-        $this->assertTrue($this->can_load($assign, (int)$subb->id), 'editor_load: all groups');
-        $this->assertTrue($this->fetch_file($assign, (int)$subb->id), 'pluginfile: all groups');
+        $this->assertTrue($this->can_open($assign, (int)$subb->id), 'viewer: all groups; ' . $this->lasterror);
+        $this->assertTrue($this->can_load($assign, (int)$subb->id), 'editor_load: all groups; ' . $this->lasterror);
+        $this->assertTrue($this->file_allowed($assign, (int)$subb->id), 'pluginfile: all groups');
 
         // A student (no access to all groups) still opens their own tour.
         $this->setUser($studentb);
         $this->assertTrue($this->can_open($assign, (int)$subb->id), 'viewer: own tour');
-        $this->assertTrue($this->fetch_file($assign, (int)$subb->id), 'pluginfile: own tour');
+        $this->assertTrue($this->file_allowed($assign, (int)$subb->id), 'pluginfile: own tour');
     }
 
     /**
@@ -187,7 +215,7 @@ final class access_test extends \advanced_testcase {
         $this->setUser($teacher);
         $this->assertFalse($this->can_open($assign1, (int)$other->id), 'viewer sid');
         $this->assertFalse($this->can_load($assign1, (int)$other->id), 'editor_load submissionid');
-        $this->assertFalse($this->fetch_file($assign1, (int)$other->id), 'pluginfile item id');
+        $this->assertTrue($this->file_refused($assign1, (int)$other->id), 'pluginfile item id');
     }
 
     /**
@@ -214,7 +242,7 @@ final class access_test extends \advanced_testcase {
             $this->assertSame('errornotenabled', $e->errorcode);
         }
         $this->assertFalse($this->can_open($assign, (int)$submission->id), 'viewer');
-        $this->assertFalse($this->fetch_file($assign, (int)$submission->id), 'pluginfile');
+        $this->assertTrue($this->file_refused($assign, (int)$submission->id), 'pluginfile');
         $this->assertCount(1, tour_manager::scenes(tour_manager::get_row((int)$submission->id)));
     }
 }
