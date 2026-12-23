@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- **Code review from the Moodle Marketplace:** the tour editor's page script is now a JavaScript module of its own instead
+  of inline script, the HTML that was put together in PHP is in templates, and `styles.css` has the standard licence
+  header. Nothing looks or works differently. Thanks to Volodymyr Dovhan (volodymyrdovhan) for the review (#1).
+
 ## 0.2.3 (2026-12-11) — BETA
 
 Fixes from a security audit, a release preflight and a walkthrough as every role. Requires Moodle 5.3 and VR room

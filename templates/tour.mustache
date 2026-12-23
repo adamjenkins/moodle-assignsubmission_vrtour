@@ -1,0 +1,56 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template assignsubmission_vrtour/tour
+
+    A submission's tour: the viewer, the data it needs, and the readable outline under it.
+
+    The two script elements hold data, not code: assignsubmission_vrtour/viewer reads them. The JSON is printed raw
+    because script content is not HTML-decoded; the caller encodes it with JSON_HEX_TAG, JSON_HEX_AMP, JSON_HEX_APOS
+    and JSON_HEX_QUOT, so it can hold no <, >, & or quote of a user's.
+
+    Context variables required for this template:
+    * viewer - {rootid, configid, configjson, captionsid, captionsjson}; empty when there is no tour
+    * outline - context for assignsubmission_vrtour/outline, or empty
+
+    Example context (json):
+    {
+        "viewer": {
+            "rootid": "tour-1",
+            "configid": "tour-1-config",
+            "configjson": "[]",
+            "captionsid": "tour-1-captions",
+            "captionsjson": "[]"
+        },
+        "outline": {
+            "open": true,
+            "ready": true,
+            "verdict": "Photos: 1. Points of interest: 3 (3 needed).",
+            "unreachable": "",
+            "photos": []
+        }
+    }
+}}
+{{#viewer}}
+{{> assignsubmission_vrtour/stage }}
+<script type="application/json" id="{{configid}}">{{{configjson}}}</script>
+<script type="application/json" id="{{captionsid}}">{{{captionsjson}}}</script>
+{{/viewer}}
+{{^viewer}}
+<p>{{#str}}notouryet, assignsubmission_vrtour{{/str}}</p>
+{{/viewer}}
+{{#outline}}{{> assignsubmission_vrtour/outline }}{{/outline}}

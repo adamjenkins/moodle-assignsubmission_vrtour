@@ -3,6 +3,16 @@
 All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- The editor page's script (next-step tip, "Hand in my tour", start card) is an AMD module, `assignsubmission_vrtour/editor_page`,
+  instead of `js_amd_inline()`; it copies the tips' cleaned nodes from the page and parses no HTML. The HTML that
+  `locallib.php` and the upload form put together is in Mustache templates. Thanks to Volodymyr Dovhan (volodymyrdovhan)
+  for the review (#1).
+- `styles.css` has the standard licence header.
+
 ## [0.2.3] - 2026-12-11
 
 From the 2026-12-11 Marketplace round's audit and walkthrough; no reported issues. Dependencies unchanged

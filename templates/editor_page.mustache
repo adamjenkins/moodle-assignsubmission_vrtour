@@ -1,0 +1,90 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template assignsubmission_vrtour/editor_page
+
+    The tour editor's page: one box above the editor with the next-step tip and the guide, then VR room's editor with
+    the start card over it while the tour has no photo, then the way back.
+
+    assignsubmission_vrtour/editor_page shows one of the tips and keeps it current. The tips are HTML (a lang string
+    with a little markup), so the caller cleans them with clean_text(); the script only copies their nodes.
+
+    Context variables required for this template:
+    * wrapid - id of the element around the editor
+    * hasphoto - whether the tour has a photo
+    * handin - whether to offer "Hand in my tour"
+    * tips - list of {key, html}: first, one, more (with __N__ for the number) and ready
+    * guide - context for assignsubmission_vrtour/editor_guide
+    * startcard - context for assignsubmission_vrtour/start_card
+    * editor - context for mod_vrroom/editor_page
+    * doneurl - where the way back leads
+
+    Example context (json):
+    {
+        "wrapid": "assignsubmission_vrtour-editorwrap-12",
+        "hasphoto": false,
+        "handin": true,
+        "tips": [
+            {
+                "key": "first",
+                "html": "Next: press <strong>+ Point of interest</strong>."
+            }
+        ],
+        "guide": {
+            "requirements": "This assignment asks for at least 3 points of interest, on up to 10 photos.",
+            "nocamera": {
+                "open": false
+            }
+        },
+        "startcard": {
+            "requirements": "This assignment asks for at least 3 points of interest, on up to 10 photos.",
+            "practice": [
+                {
+                    "name": "Museum hall",
+                    "thumb": "#",
+                    "url": "#"
+                }
+            ],
+            "nocamera": {
+                "open": true
+            }
+        },
+        "editor": {
+            "rootid": "vrroom-editor-12",
+            "cmid": 12,
+            "viewurl": null
+        },
+        "doneurl": "#"
+    }
+}}
+<div class="assignsubmission_vrtour-tip py-2 px-3 mb-2" data-region="assignsubmission_vrtour-tip">
+    <div class="assignsubmission_vrtour-tiprow">
+        <span class="assignsubmission_vrtour-tipicon"><svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg></span>
+        <span class="visually-hidden">{{#str}}tiplabel, assignsubmission_vrtour{{/str}}</span>
+        <span data-region="assignsubmission_vrtour-tiptext" aria-live="polite"></span>
+        {{#handin}}<button type="button" class="btn btn-success btn-sm ms-auto text-nowrap d-none" data-action="assignsubmission_vrtour-handin">{{#str}}handintour, assignsubmission_vrtour{{/str}}</button>{{/handin}}
+    </div>
+    {{#tips}}<template data-tip="{{key}}">{{{html}}}</template>{{/tips}}
+    {{#guide}}{{> assignsubmission_vrtour/editor_guide }}{{/guide}}
+</div>
+<div class="assignsubmission_vrtour-editorwrap{{^hasphoto}} is-empty{{/hasphoto}}" id="{{wrapid}}">
+    {{#startcard}}{{> assignsubmission_vrtour/start_card }}{{/startcard}}
+    {{#editor}}{{> mod_vrroom/editor_page }}{{/editor}}
+</div>
+{{! VR room's editor shows its own exit in the toolbar from the version that reads info.exit; this link is for older
+    editors and is hidden by styles.css when the toolbar's exit is shown. }}
+<div class="mt-3 assignsubmission_vrtour-back"><a href="{{doneurl}}">{{#str}}backtosubmission, assignsubmission_vrtour{{/str}}</a></div>

@@ -43,6 +43,8 @@ class asset_upload extends \core_form\dynamic_form {
      * The form fields.
      */
     public function definition() {
+        global $OUTPUT;
+
         $mform = $this->_form;
 
         $mform->addElement('hidden', 'cmid');
@@ -57,11 +59,8 @@ class asset_upload extends \core_form\dynamic_form {
                 'maxwidth' => (int)$limits['maxwidth'],
                 'maxsize' => display_size((int)$limits['maxbytes']),
             ]));
-            $mform->addElement('static', 'nocamerahelp', '', \html_writer::tag(
-                'span',
-                s(get_string('uploadnocamera', 'assignsubmission_vrtour')),
-                ['class' => 'text-muted']
-            ));
+            $note = $OUTPUT->render_from_template('assignsubmission_vrtour/upload_note', []);
+            $mform->addElement('static', 'nocamerahelp', '', $note);
         }
         $mform->addElement(
             'filemanager',

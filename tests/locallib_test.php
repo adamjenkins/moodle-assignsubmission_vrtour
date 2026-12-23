@@ -367,17 +367,88 @@ final class locallib_test extends \advanced_testcase {
             'outline' => ['open' => false, 'ready' => false, 'verdict' => 'x', 'unreachable' => 'y',
                 'photos' => [['title' => 't', 'thumb' => '#',
                 'start' => true, 'reachable' => false, 'nopoints' => true, 'points' => [], 'links' => []]]],
+            'readiness' => ['ready' => false, 'text' => 'x'],
+            'summary' => ['text' => 'x', 'url' => '#', 'readiness' => ['ready' => true, 'text' => 'y']],
+            'message_summary' => ['name' => 'x', 'text' => 'y'],
+            'tour' => ['viewer' => [], 'outline' => []],
+            'viewer_back' => ['url' => '#', 'label' => 'x'],
+            'leave_note' => ['text' => 'x', 'editurl' => '#'],
+            'upload_note' => [],
+            'editor_guide' => ['requirements' => 'x', 'nocamera' => ['open' => false]],
+            'editor_page' => ['wrapid' => 'x', 'hasphoto' => true, 'handin' => true,
+                'tips' => [['key' => 'first', 'html' => '<strong>x</strong>']],
+                'guide' => ['requirements' => 'x', 'nocamera' => ['open' => false]],
+                'startcard' => ['requirements' => 'x', 'practice' => [], 'nocamera' => ['open' => true]],
+                'editor' => ['rootid' => 'x', 'cmid' => 1, 'viewurl' => null], 'doneurl' => '#'],
         ];
         foreach ($contexts as $name => $context) {
             $html = $output->render_from_template('assignsubmission_vrtour/' . $name, $context);
             $this->assertNotSame('', trim($html), $name);
             $this->assertStringNotContainsString('[[', $html, $name);
+            // A '}}' inside a template's comment ends the comment, and its rest lands on the page.
+            $this->assertStringNotContainsString('}}', $html, $name);
         }
     }
 
     /**
-     * The editor's next-step tips reach the page's inline script as escaped JSON and cleaned HTML, even when an
-     * admin has customised a tip string with markup that is not safe.
+     * No script is written into a page: the editor page's behaviour is the AMD module editor_page, and its arguments
+     * stay under the size core warns about.
+     */
+    public function test_no_inline_javascript(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        set_debugging(DEBUG_DEVELOPER);
+        $root = dirname(__DIR__);
+        foreach (['locallib.php', 'lib.php', 'classes/form/asset_upload.php', 'classes/local/tour_manager.php'] as $file) {
+            $this->assertStringNotContainsString('js_amd_inline', file_get_contents($root . '/' . $file), $file);
+        }
+
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $assign = $this->create_tour_assign($course);
+        $cmid = (int)$assign->get_course_module()->id;
+        $this->setUser($student);
+        $assign = new \assign(\context_module::instance($cmid), null, null);
+        $PAGE->set_url(new \moodle_url('/mod/assign/view.php', ['id' => $cmid, 'action' => 'viewpluginpage']));
+        $html = $assign->get_submission_plugin_by_type('vrtour')->view_page('edit');
+        $code = $PAGE->requires->get_end_code();
+        $this->assertDebuggingNotCalled();
+        $this->assertStringContainsString('assignsubmission_vrtour/editor_page', $code);
+        $this->assertStringNotContainsString('vrroom-editor-scene', $code);
+        // The page has what the module looks for: the wrap it is given, its four tips and the hand-in button.
+        $this->assertStringContainsString('id="assignsubmission_vrtour-editorwrap-' . $cmid . '"', $html);
+        $this->assertSame(4, substr_count($html, '<template data-tip='));
+        $this->assertStringContainsString('data-action="assignsubmission_vrtour-handin"', $html);
+        $this->assertStringContainsString('data-region="vrroom-editor"', $html);
+        $this->assertStringNotContainsString('[[', $html);
+    }
+
+    /**
+     * The viewer's data is printed raw into script elements, so nothing in a tour's names may end them.
+     */
+    public function test_viewer_data_cannot_leave_its_script_element(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $assign = $this->create_tour_assign($course);
+        $this->setUser($student);
+        $submission = $this->give_tour($assign, $student, 1);
+        $scene = $this->photo_scene('s1', $this->ref(1, 'room.jpg'), [$this->hotspot('h1')]);
+        $scene['name'] = '</script><img src=x onerror=alert(1)>';
+        $DB->set_field(tour_manager::TABLE, 'scenesjson', json_encode([$scene]), ['submission' => $submission->id]);
+
+        $view = $assign->get_submission_plugin_by_type('vrtour')->view($submission);
+        $this->assertSame(2, substr_count($view, '</script>'));
+        $this->assertStringNotContainsString('<img src=x', $view);
+        $this->assertSame(2, preg_match_all('~<script type="application/json" id="[^"]+">(.*?)</script>~s', $view, $m));
+        $this->assertIsArray(json_decode($m[1][0], true));
+        $this->assertStringContainsString($scene['name'], json_decode($m[1][1], true)['s1']['title']);
+    }
+
+    /**
+     * The editor's next-step tips reach the page as cleaned HTML, even when an admin has customised a tip string
+     * with markup that is not safe.
      */
     public function test_editor_tips_are_cleaned(): void {
         global $CFG, $PAGE;
@@ -402,14 +473,13 @@ final class locallib_test extends \advanced_testcase {
         // The course module as the student sees it (the one above was read before the student logged in).
         $assign = new \assign(\context_module::instance($cmid), null, null);
         $PAGE->set_url(new \moodle_url('/mod/assign/view.php', ['id' => $cmid, 'action' => 'viewpluginpage']));
-        $assign->get_submission_plugin_by_type('vrtour')->view_page('edit');
+        $html = $assign->get_submission_plugin_by_type('vrtour')->view_page('edit');
 
-        $this->assertSame(1, preg_match('/var tips = (\{.*?\});/', $PAGE->requires->get_end_code(), $m));
-        $this->assertStringNotContainsString('<', $m[1], 'Markup is written raw into the inline script.');
-        $tips = json_decode($m[1], true);
-        $this->assertStringContainsString('<strong>add</strong>', $tips['first']);
-        $this->assertStringNotContainsString('onerror', $tips['first']);
-        $this->assertStringNotContainsString('<script', $tips['first']);
+        $this->assertSame(1, preg_match('~<template data-tip="first">(.*?)</template>~s', $html, $m));
+        $this->assertStringContainsString('<strong>add</strong>', $m[1]);
+        $this->assertStringNotContainsString('onerror', $m[1]);
+        $this->assertStringNotContainsString('<script', $m[1]);
+        $this->assertStringNotContainsString('alert(2)', $PAGE->requires->get_end_code());
     }
 
     /**

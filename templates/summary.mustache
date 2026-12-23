@@ -1,0 +1,39 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template assignsubmission_vrtour/summary
+
+    The tour in the submission status table and the grading table: the counts, a link to the viewer and the
+    readiness line.
+
+    Context variables required for this template:
+    * text - the counts, or "No tour yet."
+    * url - the viewer's address; empty when there is no tour
+    * readiness - context for assignsubmission_vrtour/readiness, or empty
+
+    Example context (json):
+    {
+        "text": "Photos: 1. Points of interest: 3.",
+        "url": "#",
+        "readiness": {
+            "ready": true,
+            "text": "Ready to hand in: 3 of 3 points of interest"
+        }
+    }
+}}
+{{text}}{{#url}} <a href="{{url}}">{{#str}}opentour, assignsubmission_vrtour{{/str}}</a>{{/url}}
+{{#readiness}}{{> assignsubmission_vrtour/readiness }}{{/readiness}}

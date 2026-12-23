@@ -42,16 +42,6 @@ use mod_vrroom\local\panorama;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class assign_submission_vrtour extends assign_submission_plugin {
-    /** @var string The MAVR line icons (VR room's shared chrome): arrow back, 16 px, for links that leave a page. */
-    private const BACK_ICON = '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" '
-        . 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-        . '<path d="M19 12H5M12 19l-7-7 7-7"/></svg>';
-
-    /** @var string Light bulb line icon for the next-step tip. */
-    private const TIP_ICON = '<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" '
-        . 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-        . '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>';
-
     /**
      * The name of the plugin.
      *
@@ -117,6 +107,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
             'maxsize' => display_size((int)$limits['maxbytes']),
         ]);
         if (has_capability('moodle/site:config', context_system::instance())) {
+            // A form element's text is a string of HTML; this is only a link after the sentence.
             $text .= ' ' . html_writer::link(
                 new moodle_url('/admin/settings.php', ['section' => 'modsettingvrroom']),
                 get_string('photolimitslink', 'assignsubmission_vrtour')
@@ -425,17 +416,19 @@ class assign_submission_vrtour extends assign_submission_plugin {
      * @return string
      */
     public function view_summary(stdClass $submission, &$showviewlink) {
+        global $OUTPUT;
+
         $showviewlink = !$this->is_empty($submission);
-        $html = s($this->summary_text($submission));
+        $summary = ['text' => $this->summary_text($submission), 'url' => '', 'readiness' => []];
         if ($showviewlink) {
             $url = tour_manager::view_url((int)$this->assignment->get_course_module()->id, (int)$submission->id);
-            $html .= ' ' . html_writer::link($url, get_string('opentour', 'assignsubmission_vrtour'));
-            $html .= $this->readiness_html(
+            $summary['url'] = $url->out(false);
+            $summary['readiness'] = $this->readiness(
                 tour_manager::scenes(tour_manager::get_row((int)$submission->id)),
                 $submission->status === ASSIGN_SUBMISSION_STATUS_SUBMITTED
             );
         }
-        return $html;
+        return $OUTPUT->render_from_template('assignsubmission_vrtour/summary', $summary);
     }
 
     /**
@@ -460,11 +453,9 @@ class assign_submission_vrtour extends assign_submission_plugin {
      *
      * @param array $scenes The tour's rooms.
      * @param bool $handedin Whether the submission is handed in.
-     * @return string HTML.
+     * @return array Context for assignsubmission_vrtour/readiness; empty when there is nothing to say.
      */
-    private function readiness_html(array $scenes, bool $handedin = false): string {
-        global $OUTPUT;
-
+    private function readiness(array $scenes, bool $handedin = false): array {
         [$photos, $points] = tour_manager::counts($scenes);
         $min = tour_manager::settings($this)['minpoints'];
         $a = (object)['points' => $points, 'min' => $min];
@@ -478,13 +469,9 @@ class assign_submission_vrtour extends assign_submission_plugin {
             $ok = true;
             $text = get_string($handedin ? 'checkhandedin' : 'checkok', 'assignsubmission_vrtour', $a);
         } else {
-            return '';
+            return [];
         }
-        $icon = $OUTPUT->pix_icon($ok ? 'i/valid' : 'i/warning', '', 'moodle', ['class' => $ok ? 'text-success' : 'text-warning']);
-        return html_writer::div($icon . s($text), 'assignsubmission_vrtour-readiness small mt-1', [
-            'data-region' => 'assignsubmission_vrtour-readiness',
-            'data-ready' => $ok ? '1' : '0',
-        ]);
+        return ['ready' => $ok, 'text' => $text];
     }
 
     /**
@@ -512,15 +499,13 @@ class assign_submission_vrtour extends assign_submission_plugin {
      * @param array $scenes The tour's rooms.
      * @param int $submissionid The submission, for the thumbnails.
      * @param bool $open Whether the list of photos starts open (the verdict line always shows).
-     * @return string HTML.
+     * @return array Context for assignsubmission_vrtour/outline; empty when there is no photo.
      */
-    private function outline_html(array $scenes, int $submissionid, bool $open = true): string {
-        global $OUTPUT;
-
+    private function outline(array $scenes, int $submissionid, bool $open = true): array {
         $scenes = array_values(array_filter($scenes, 'is_array'));
         $outline = tour_manager::outline($scenes);
         if (!$outline) {
-            return '';
+            return [];
         }
         $context = $this->assignment->get_context();
         [$photocount, $pointcount] = tour_manager::counts($scenes);
@@ -560,13 +545,13 @@ class assign_submission_vrtour extends assign_submission_plugin {
             'points' => $pointcount,
             'min' => $min,
         ]);
-        return $OUTPUT->render_from_template('assignsubmission_vrtour/outline', [
+        return [
             'open' => $open,
             'ready' => $photocount > 0 && $pointcount >= $min,
             'verdict' => $verdict,
             'unreachable' => $unreachable ? get_string('verdictunreachable', 'assignsubmission_vrtour', $unreachable) : '',
             'photos' => $photos,
-        ]);
+        ];
     }
 
     /**
@@ -593,13 +578,18 @@ class assign_submission_vrtour extends assign_submission_plugin {
      * @return array [plain text, HTML]
      */
     public function submission_summary_for_messages(stdClass $submission): array {
+        global $OUTPUT;
+
         if ($this->is_empty($submission)) {
             return ['', ''];
         }
         $text = $this->summary_text($submission);
         return [
             $this->get_name() . ': ' . $text . "\n",
-            html_writer::tag('h3', s($this->get_name())) . html_writer::tag('p', s($text)),
+            $OUTPUT->render_from_template('assignsubmission_vrtour/message_summary', [
+                'name' => $this->get_name(),
+                'text' => $text,
+            ]),
         ];
     }
 
@@ -617,7 +607,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
 
         $config = tour_manager::viewer_config($this->assignment, $submission);
         if ($config === null) {
-            return html_writer::tag('p', get_string('notouryet', 'assignsubmission_vrtour'));
+            return $OUTPUT->render_from_template('assignsubmission_vrtour/tour', ['viewer' => [], 'outline' => []]);
         }
         $rootid = html_writer::random_id('assignsubmission_vrtour-viewer-');
         $configid = $rootid . '-config';
@@ -641,11 +631,16 @@ class assign_submission_vrtour extends assign_submission_plugin {
 
         // The tour first, then the outline: open for graders, folded for the student, who made it.
         $grader = has_capability('mod/assign:grade', $this->assignment->get_context());
-        $stage = $OUTPUT->render_from_template('assignsubmission_vrtour/stage', ['rootid' => $rootid]);
-        return $stage .
-            html_writer::tag('script', $json, ['type' => 'application/json', 'id' => $configid]) .
-            html_writer::tag('script', $captions, ['type' => 'application/json', 'id' => $captionsid]) .
-            $this->outline_html($scenes, (int)$submission->id, $grader);
+        return $OUTPUT->render_from_template('assignsubmission_vrtour/tour', [
+            'viewer' => [
+                'rootid' => $rootid,
+                'configid' => $configid,
+                'configjson' => $json,
+                'captionsid' => $captionsid,
+                'captionsjson' => $captions,
+            ],
+            'outline' => $this->outline($scenes, (int)$submission->id, $grader),
+        ]);
     }
 
     /**
@@ -728,13 +723,13 @@ class assign_submission_vrtour extends assign_submission_plugin {
      *
      * While the tour has no photo, a start card covers the editor: one main action (which opens the
      * editor's own "New photo room"), practice photos, and how to take a photo without a 360° camera.
-     * A small script removes the card once the editor lists a room, and brings it back if every room
-     * is deleted.
+     * assignsubmission_vrtour/editor_page removes the card once the editor lists a room, brings it back if
+     * every room is deleted, and keeps the next-step tip current.
      *
      * @return string
      */
     private function view_editor_page(): string {
-        global $OUTPUT, $PAGE;
+        global $PAGE;
 
         $assign = $this->assignment;
         $cm = $assign->get_course_module();
@@ -757,23 +752,18 @@ class assign_submission_vrtour extends assign_submission_plugin {
         $this->hide_navigation_footer();
         [, $points] = tour_manager::counts(tour_manager::scenes($row));
         $handin = $this->can_hand_in_from_editor($submission);
-        // The tips are set with innerHTML (they carry a little markup), so they are cleaned like any HTML, and the
-        // inline script gets them as JSON with <, >, & and quotes escaped.
-        $tips = [
-            'first' => clean_text(get_string('tipfirstpoint', 'assignsubmission_vrtour'), FORMAT_HTML),
-            'one' => clean_text(get_string('tipmorepoint', 'assignsubmission_vrtour'), FORMAT_HTML),
-            'more' => clean_text(get_string('tipmorepoints', 'assignsubmission_vrtour', '__N__'), FORMAT_HTML),
-            'ready' => clean_text(get_string($handin ? 'tipreadyhandin' : 'tipready', 'assignsubmission_vrtour'), FORMAT_HTML),
-            'min' => tour_manager::settings($this)['minpoints'],
-            'points' => $points,
-        ];
-        $jsonflags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
-        $handinjs = [
-            'cookie' => tour_manager::HANDIN_COOKIE,
-            'cmid' => $cmid,
-            'path' => (new moodle_url('/'))->get_path(),
-            'url' => (new moodle_url($doneurl, ['handin' => 1]))->out(false),
-        ];
+        // The tips carry a little markup, so they are cleaned like any HTML before the template prints them.
+        $tips = [];
+        foreach (
+            [
+                'first' => get_string('tipfirstpoint', 'assignsubmission_vrtour'),
+                'one' => get_string('tipmorepoint', 'assignsubmission_vrtour'),
+                'more' => get_string('tipmorepoints', 'assignsubmission_vrtour', '__N__'),
+                'ready' => get_string($handin ? 'tipreadyhandin' : 'tipready', 'assignsubmission_vrtour'),
+            ] as $key => $tip
+        ) {
+            $tips[] = ['key' => $key, 'html' => clean_text($tip, FORMAT_HTML)];
+        }
         $PAGE->requires->js_call_amd('mod_vrroom/editor_app', 'init', [[
             'cmid' => $cmid,
             'rootid' => $rootid,
@@ -786,109 +776,17 @@ class assign_submission_vrtour extends assign_submission_plugin {
                 'doneurl' => $doneurl->out(false),
             ],
         ]]);
-        // The start card's button opens the editor's own "New photo room"; the card goes once a room exists.
-        $PAGE->requires->js_amd_inline('
-            require([], function() {
-                var wrap = document.getElementById(' . json_encode($wrapid, $jsonflags) . ');
-                if (!wrap) {
-                    return;
-                }
-                var tips = ' . json_encode($tips, $jsonflags) . ';
-                var tiptext = document.querySelector(\'[data-region="assignsubmission_vrtour-tiptext"]\');
-                var tipbox = document.querySelector(\'[data-region="assignsubmission_vrtour-tip"]\');
-                var handinbutton = document.querySelector(\'[data-action="assignsubmission_vrtour-handin"]\');
-                var handin = ' . json_encode($handinjs, $jsonflags) . ';
-                if (handinbutton) {
-                    // Hand in: leave by the editor\'s own exit, which saves unsaved changes first (or asks), with a
-                    // short-lived cookie that sends the done page on to core\'s "Submit assignment" confirmation.
-                    handinbutton.addEventListener("click", function(e) {
-                        e.preventDefault();
-                        document.cookie = handin.cookie + "=" + handin.cmid + "; path=" + handin.path +
-                            "; max-age=120; SameSite=Lax";
-                        var exitlink = wrap.querySelector(\'[data-region="vrroom-editor-exit"]\');
-                        if (exitlink && !exitlink.classList.contains("d-none")) {
-                            exitlink.click();
-                        } else {
-                            window.location.href = handin.url;
-                        }
-                    });
-                }
-                var showtip = function() {
-                    if (!tiptext || !tipbox) {
-                        return;
-                    }
-                    var missing = tips.min - tips.points;
-                    var html = tips.ready;
-                    if (tips.points < 1 && tips.min > 0) {
-                        html = tips.first;
-                    } else if (missing === 1) {
-                        html = tips.one;
-                    } else if (missing > 1) {
-                        html = tips.more.replace("__N__", String(missing));
-                    }
-                    if (tiptext.innerHTML !== html) {
-                        tiptext.innerHTML = html;
-                        // A short fade and rise, so a new step is noticed (none with reduced motion: styles.css).
-                        tipbox.classList.remove("is-new");
-                        void tipbox.offsetWidth;
-                        tipbox.classList.add("is-new");
-                    }
-                    var ready = html === tips.ready;
-                    tipbox.classList.toggle("is-ready", ready);
-                    if (handinbutton) {
-                        handinbutton.classList.toggle("d-none", !ready);
-                    }
-                    // An amber ring on the one button the tip names.
-                    var target = ready ? (handinbutton || wrap.querySelector(\'[data-region="vrroom-editor-exit"]\')) :
-                        wrap.querySelector(\'[data-region="vrroom-editor-addbuttons"] \' +
-                            \'[data-action="vrroom-editor-add"][data-kind="hotspot"]\');
-                    document.querySelectorAll(".assignsubmission_vrtour-cue").forEach(function(el) {
-                        if (el !== target) {
-                            el.classList.remove("assignsubmission_vrtour-cue");
-                        }
-                    });
-                    // No ring while the start card covers the editor.
-                    if (target && !wrap.classList.contains("is-empty")) {
-                        target.classList.add("assignsubmission_vrtour-cue");
-                    } else if (target) {
-                        target.classList.remove("assignsubmission_vrtour-cue");
-                    }
-                };
-                var update = function() {
-                    var empty = !wrap.querySelector(\'[data-action="vrroom-editor-scene"]\');
-                    if (wrap.classList.contains("is-empty") !== empty) {
-                        wrap.classList.toggle("is-empty", empty);
-                        document.body.classList.toggle("assignsubmission-vrtour-empty", empty);
-                    }
-                };
-                // VR room\'s editor reports its live counts (from its 2026-11-26 prototype on).
-                wrap.addEventListener("vrroom-editor:requirements", function(e) {
-                    (e.detail && e.detail.items || []).forEach(function(item) {
-                        if (item.kind === "pointsofinterest") {
-                            tips.points = Number(item.count) || 0;
-                        }
-                    });
-                    showtip();
-                });
-                showtip();
-                new MutationObserver(function() {
-                    window.requestAnimationFrame(function() {
-                        update();
-                        showtip();
-                    });
-                }).observe(wrap.querySelector(\'[data-region="vrroom-editor-outline"]\') || wrap,
-                    {childList: true, subtree: true});
-                wrap.addEventListener("click", function(e) {
-                    if (!e.target.closest(\'[data-action="assignsubmission_vrtour-start"]\')) {
-                        return;
-                    }
-                    e.preventDefault();
-                    var add = wrap.querySelector(\'[data-action="vrroom-editor-addphotoscene"]\');
-                    if (add) {
-                        add.click();
-                    }
-                });
-            });');
+        $PAGE->requires->js_call_amd('assignsubmission_vrtour/editor_page', 'init', [[
+            'wrapid' => $wrapid,
+            'min' => tour_manager::settings($this)['minpoints'],
+            'points' => $points,
+            'handin' => [
+                'cookie' => tour_manager::HANDIN_COOKIE,
+                'cmid' => $cmid,
+                'path' => (new moodle_url('/'))->get_path(),
+                'url' => (new moodle_url($doneurl, ['handin' => 1]))->out(false),
+            ],
+        ]]);
 
         $renderer = $assign->get_renderer();
         $o = $renderer->render(new assign_header(
@@ -898,43 +796,25 @@ class assign_submission_vrtour extends assign_submission_plugin {
             $cmid,
             get_string('edittour', 'assignsubmission_vrtour')
         ));
-        // One box above the editor: the next-step tip (a lang string with a little markup, chosen and kept
-        // current by the script above), with the guide as a small toggle under it.
-        $o .= html_writer::div(
-            html_writer::div(
-                html_writer::span(self::TIP_ICON, 'assignsubmission_vrtour-tipicon') .
-                html_writer::span(get_string('tiplabel', 'assignsubmission_vrtour'), 'visually-hidden') .
-                html_writer::span('', '', ['data-region' => 'assignsubmission_vrtour-tiptext', 'aria-live' => 'polite']) .
-                ($handin ? html_writer::tag('button', get_string('handintour', 'assignsubmission_vrtour'), [
-                    'type' => 'button',
-                    'class' => 'btn btn-success btn-sm ms-auto text-nowrap d-none',
-                    'data-action' => 'assignsubmission_vrtour-handin',
-                ]) : ''),
-                'assignsubmission_vrtour-tiprow'
-            ) . $this->editor_guide_html(),
-            'assignsubmission_vrtour-tip py-2 px-3 mb-2',
-            ['data-region' => 'assignsubmission_vrtour-tip']
-        );
-        $start = $OUTPUT->render_from_template('assignsubmission_vrtour/start_card', [
-            'requirements' => $this->requirements_text(),
-            'practice' => $this->practice_choices($cmid),
-            'nocamera' => ['open' => true],
+        $o .= $renderer->render_from_template('assignsubmission_vrtour/editor_page', [
+            'wrapid' => $wrapid,
+            'hasphoto' => $hasphoto,
+            'handin' => $handin,
+            'tips' => $tips,
+            'guide' => ['requirements' => $this->requirements_text(), 'nocamera' => ['open' => false]],
+            'startcard' => [
+                'requirements' => $this->requirements_text(),
+                'practice' => $this->practice_choices($cmid),
+                'nocamera' => ['open' => true],
+            ],
+            'editor' => [
+                'rootid' => $rootid,
+                'cmid' => $cmid,
+                // No Preview link until the tour has a photo to show.
+                'viewurl' => $hasphoto ? tour_manager::view_url($cmid, (int)$submission->id)->out(false) : null,
+            ],
+            'doneurl' => $doneurl->out(false),
         ]);
-        $editor = $renderer->render_from_template('mod_vrroom/editor_page', [
-            'rootid' => $rootid,
-            'cmid' => $cmid,
-            // No Preview link until the tour has a photo to show.
-            'viewurl' => $hasphoto ? tour_manager::view_url($cmid, (int)$submission->id)->out(false) : null,
-        ]);
-        $o .= html_writer::div($start . $editor, 'assignsubmission_vrtour-editorwrap' . ($hasphoto ? '' : ' is-empty'), [
-            'id' => $wrapid,
-        ]);
-        // VR room's editor shows its own exit in the toolbar from the version that reads info.exit; this
-        // link is for older editors and is hidden by styles.css when the toolbar's exit is shown.
-        $o .= html_writer::div(
-            html_writer::link($doneurl, get_string('backtosubmission', 'assignsubmission_vrtour')),
-            'mt-3 assignsubmission_vrtour-back'
-        );
         $o .= $renderer->render_footer();
         return $o;
     }
@@ -956,36 +836,6 @@ class assign_submission_vrtour extends assign_submission_plugin {
             ];
         }
         return $choices;
-    }
-
-    /**
-     * The editor's guide, one line until opened: what a tour is, three steps, what this assignment asks
-     * for, and the "No 360° camera?" help. Hidden while the start card shows.
-     *
-     * The step strings hold a little markup (<strong>) and no user data.
-     *
-     * @return string HTML.
-     */
-    private function editor_guide_html(): string {
-        global $OUTPUT;
-
-        $steps = '';
-        foreach (['editorstep1', 'editorstep2', 'editorstep3'] as $key) {
-            $steps .= html_writer::tag('li', get_string($key, 'assignsubmission_vrtour'));
-        }
-        $body = html_writer::tag('p', s(get_string('editorintro', 'assignsubmission_vrtour')), ['class' => 'mb-1']) .
-            html_writer::tag('ol', $steps, ['class' => 'mb-1']) .
-            html_writer::tag('p', s($this->requirements_text()), ['class' => 'mb-2 fw-bold']) .
-            $OUTPUT->render_from_template('assignsubmission_vrtour/nocamera', ['open' => false]);
-        return html_writer::tag(
-            'details',
-            html_writer::tag('summary', s(get_string('guidesummary', 'assignsubmission_vrtour')), ['class' => 'small']) .
-            html_writer::div($body, 'mt-2'),
-            [
-                'class' => 'assignsubmission_vrtour-guide mt-1',
-                'data-region' => 'assignsubmission_vrtour-guide',
-            ]
-        );
     }
 
     /**
@@ -1048,13 +898,13 @@ class assign_submission_vrtour extends assign_submission_plugin {
     /**
      * Where leaving the editor goes, and what it says there.
      *
-     * The message is HTML: lang strings, a count and our own URL only.
+     * The message is HTML: a lang string, or the leave_note template.
      *
      * @param bool $handin Whether the student pressed "Hand in my tour".
      * @return array [moodle_url, string message ('' for none), string notification type]
      */
     public function leave_target(bool $handin = false): array {
-        global $USER;
+        global $OUTPUT, $USER;
 
         $assign = $this->assignment;
         $cm = $assign->get_course_module();
@@ -1084,14 +934,12 @@ class assign_submission_vrtour extends assign_submission_plugin {
             }
             return [$viewurl, get_string('tourdonedraftready', 'assignsubmission_vrtour'), $success];
         }
-        $continue = html_writer::link(
-            tour_manager::edit_url((int)$cm->id),
-            get_string('edittourcontinue', 'assignsubmission_vrtour'),
-            ['class' => 'btn btn-primary btn-sm ms-2 text-white text-decoration-none']
-        );
         return [
             $viewurl,
-            get_string('tourdonedraftneeds', 'assignsubmission_vrtour', s($needed)) . ' ' . $continue,
+            $OUTPUT->render_from_template('assignsubmission_vrtour/leave_note', [
+                'text' => get_string('tourdonedraftneeds', 'assignsubmission_vrtour', $needed),
+                'editurl' => tour_manager::edit_url((int)$cm->id)->out(false),
+            ]),
             \core\output\notification::NOTIFY_WARNING,
         ];
     }
@@ -1149,12 +997,10 @@ class assign_submission_vrtour extends assign_submission_plugin {
             $back = new moodle_url('/mod/assign/view.php', ['id' => $cm->id]);
             $backlabel = get_string('backtoassignment', 'assignsubmission_vrtour');
         }
-        $o .= html_writer::div(
-            html_writer::link($back, self::BACK_ICON . ' ' . s($backlabel), [
-                'class' => 'btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1',
-            ]),
-            'mb-2 assignsubmission_vrtour-viewback'
-        );
+        $o .= $renderer->render_from_template('assignsubmission_vrtour/viewer_back', [
+            'url' => $back->out(false),
+            'label' => $backlabel,
+        ]);
         $o .= $this->view($submission);
         $o .= $renderer->render_footer();
 

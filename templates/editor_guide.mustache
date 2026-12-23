@@ -1,0 +1,47 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template assignsubmission_vrtour/editor_guide
+
+    The editor's guide, one line until opened: what a tour is, three steps, what this assignment asks for, and the
+    "No 360° camera?" help. The step strings hold a little markup and no user data.
+
+    Context variables required for this template:
+    * requirements - what the assignment asks for, one sentence
+    * nocamera - context for assignsubmission_vrtour/nocamera
+
+    Example context (json):
+    {
+        "requirements": "This assignment asks for at least 3 points of interest, on up to 10 photos.",
+        "nocamera": {
+            "open": false
+        }
+    }
+}}
+<details class="assignsubmission_vrtour-guide mt-1" data-region="assignsubmission_vrtour-guide">
+    <summary class="small">{{#str}}guidesummary, assignsubmission_vrtour{{/str}}</summary>
+    <div class="mt-2">
+        <p class="mb-1">{{#str}}editorintro, assignsubmission_vrtour{{/str}}</p>
+        <ol class="mb-1">
+            <li>{{#str}}editorstep1, assignsubmission_vrtour{{/str}}</li>
+            <li>{{#str}}editorstep2, assignsubmission_vrtour{{/str}}</li>
+            <li>{{#str}}editorstep3, assignsubmission_vrtour{{/str}}</li>
+        </ol>
+        <p class="mb-2 fw-bold">{{requirements}}</p>
+        {{#nocamera}}{{> assignsubmission_vrtour/nocamera }}{{/nocamera}}
+    </div>
+</details>
