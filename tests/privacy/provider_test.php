@@ -37,10 +37,15 @@ final class provider_test extends \mod_assign\tests\provider_testcase {
      * The metadata names the table and the files.
      */
     public function test_get_metadata(): void {
+        global $DB;
         $collection = provider::get_metadata(new \core_privacy\local\metadata\collection('assignsubmission_vrtour'));
         $names = array_map(fn($item) => $item->get_name(), $collection->get_collection());
         $this->assertContains('assignsubmission_vrtour', $names);
         $this->assertContains('core_files', $names);
+        // Every column of the table but its id is described.
+        $columns = array_keys($DB->get_columns('assignsubmission_vrtour'));
+        $table = $collection->get_collection()[array_search('assignsubmission_vrtour', $names)];
+        $this->assertEqualsCanonicalizing(array_diff($columns, ['id']), array_keys($table->get_privacy_fields()));
     }
 
     /**

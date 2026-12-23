@@ -40,6 +40,8 @@ class editor_save extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'cmid' => new external_value(PARAM_INT, 'Course module id of the assignment'),
+            // PARAM_RAW: JSON, which any narrower type would damage. tour_manager::save() decodes it, checks every room and
+            // keeps only the keys a tour can hold; its texts are cleaned where they are shown (format_text()).
             'documentjson' => new external_value(PARAM_RAW, 'JSON vrroom-editdoc/1 document'),
         ]);
     }

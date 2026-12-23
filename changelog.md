@@ -13,6 +13,28 @@ All notable changes to this plugin are documented here. The format follows
   for the review (#1).
 - `styles.css` has the standard licence header.
 
+### Fixed
+
+- Time limit: in an assignment with a time limit, a student could open the tour editor by its address and save without
+  pressing "Begin assignment", so the clock never started. The editor, its load and save and the uploads now refuse until
+  the attempt has begun.
+- A stored point title that is a list no longer gives a PHP warning in the outline.
+- Privacy metadata names the `revision` column.
+
+### Security
+
+- `tour_keys`: the only keys a tour's rooms can hold, each with its type. mod_vrroom's validator lets unknown keys
+  through, and its viewer acts on more than a tour uses (the script address of a person's AI, from mod_vrroom 0.2.9 on), so a
+  student could have stored a tour that runs a script for whoever opens it. A save, a restore and every read of a stored
+  tour (the viewer, the editor, the outline, the downloads) now keep only the listed keys, so tours already stored are
+  safe too.
+- A save refuses a photo with a sound of its surroundings (`environment.ambient`), which would be fetched from an address.
+
+### Documentation
+
+- README: photos can hold the place where they were taken, and the Moodle setting that removes it.
+- `@copyright` and `@license` in every template; the reason beside each `PARAM_RAW`.
+
 ## [0.2.3] - 2026-12-11
 
 From the 2026-12-11 Marketplace round's audit and walkthrough; no reported issues. Dependencies unchanged

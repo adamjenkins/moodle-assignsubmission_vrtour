@@ -68,6 +68,10 @@ Assignment settings (in the *Submission types* section, when Virtual tour is tic
   folder. Files no room uses are deleted when the tour is saved.
 - Download all submissions includes each tour's files, named `<upload number>-<file name>` (the number `tour.json` uses), and the tour itself as `tour.json`.
 - Privacy provider, backup and restore are included.
+- Photos can hold the place where they were taken (GPS data in the file), and anyone who may see the tour can download
+  them. Moodle's own setting removes it when a file is uploaded: *Site administration > Server > File redaction > EXIF
+  remover*, "Enable EXIF remover" (`file_redactor_exifremoverenabled`). It is on for new sites but off on sites upgraded
+  from a Moodle without it, and without ExifTool it handles JPEG files only.
 - Who sees a tour: its student (or group) and the graders, within the groups the Submissions page shows them in
   separate groups mode. The viewer, the editor's load and the tour's files check the same. Nothing of the plugin
   works while an admin has disabled it under Manage assignment submission plugins.

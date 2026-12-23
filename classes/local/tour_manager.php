@@ -269,15 +269,34 @@ final class tour_manager {
     }
 
     /**
-     * The current user must be allowed to edit their submission.
+     * The current user must be allowed to edit their submission, and must have begun it when there is a time limit.
+     *
+     * Core's can_edit_submission() says nothing about the time limit. "Begin assignment" starts the clock, and core
+     * offers it for a new submission only (mod/assign/locallib.php, view_edit_submission_page()): a tour saved before
+     * that would become a draft and the clock would never start. A reopened attempt has no such button in core either,
+     * so it is not refused.
      *
      * @param \assign $assign The assignment.
-     * @throws \moodle_exception errornoedit
+     * @throws \moodle_exception errornoedit, errornotbegun
      */
     private static function require_can_edit(\assign $assign): void {
         global $USER;
         if (!$assign->can_edit_submission($USER->id)) {
             throw new \moodle_exception('errornoedit', self::COMPONENT);
+        }
+        // The user's own time limit, when there is an override.
+        $assign->update_effective_access($USER->id);
+        if (!$assign->is_time_limit_enabled((int)$USER->id)) {
+            return;
+        }
+        $submission = self::own_submission($assign, (int)$USER->id, false);
+        if (!$submission || ($submission->status === ASSIGN_SUBMISSION_STATUS_NEW && empty($submission->timestarted))) {
+            throw new \moodle_exception(
+                'errornotbegun',
+                self::COMPONENT,
+                (new \moodle_url('/mod/assign/view.php', ['id' => $assign->get_course_module()->id]))->out(false),
+                get_string('beginassignment', 'assign')
+            );
         }
     }
 
@@ -385,7 +404,7 @@ final class tour_manager {
     }
 
     /**
-     * The stored rooms of a row as arrays.
+     * The stored rooms of a row as arrays, with only what a tour can hold (tour_keys): the one way a stored tour is read.
      *
      * @param \stdClass|null $row The tour row.
      * @return array[] Scene documents ([] when there is no tour).
@@ -395,7 +414,7 @@ final class tour_manager {
             return [];
         }
         $scenes = json_decode((string)$row->scenesjson, true);
-        return is_array($scenes) && array_is_list($scenes) ? $scenes : [];
+        return is_array($scenes) && array_is_list($scenes) ? tour_keys::clean($scenes) : [];
     }
 
     /**
@@ -432,7 +451,7 @@ final class tour_manager {
      * A restore takes the stored JSON from the backup file, which may have been changed by hand. The
      * checks are the editor save's that do not need the assignment's settings or the files: the size,
      * the scene rules, every room a 360° photo without zones or props, only the kinds of object a tour
-     * can hold, and known text formats.
+     * can hold, and known text formats. Keys a tour never holds are left out (tour_keys).
      *
      * @param string $json The scenesjson of the backup.
      * @return array|null The rooms ([] for a tour not started), or null when the JSON breaks a rule.
@@ -478,7 +497,17 @@ final class tour_manager {
                 }
             }
         }
-        return $scenes;
+        return tour_keys::clean($scenes);
+    }
+
+    /**
+     * The JSON a tour's rooms are stored as.
+     *
+     * @param array $scenes The rooms.
+     * @return string '' for a tour without rooms.
+     */
+    public static function encode(array $scenes): string {
+        return $scenes ? json_encode(array_values($scenes), self::JSON_FLAGS) : '';
     }
 
     /**
@@ -491,7 +520,7 @@ final class tour_manager {
      */
     public static function store(\assign $assign, \stdClass $submission, array $scenes): \stdClass {
         global $DB;
-        $json = $scenes ? json_encode(array_values($scenes), self::JSON_FLAGS) : '';
+        $json = self::encode($scenes);
         [$photos, $points] = self::counts($scenes);
         $row = self::get_row((int)$submission->id);
         $fields = [
@@ -529,20 +558,13 @@ final class tour_manager {
         $submissionid = $submission ? (int)$submission->id : 0;
         $row = $submissionid ? self::get_row($submissionid) : null;
 
-        // Decoded as objects, so that empty JSON objects stay objects.
-        $scenes = [];
-        if ($row && (string)$row->scenesjson !== '') {
-            $decoded = json_decode((string)$row->scenesjson, false, 512, JSON_THROW_ON_ERROR);
-            $scenes = is_array($decoded) ? $decoded : [];
-        }
-
         $document = [
             'schema' => editor_manager::DOC_SCHEMA,
             'revision' => self::revision($row),
             'template' => self::TEMPLATE,
             'customised' => true,
             'hasattempts' => false,
-            'scenes' => $scenes,
+            'scenes' => self::scenes($row),
             'graph' => (object)['schema' => graph_validator::SCHEMA, 'hidden' => [], 'objectives' => [], 'rules' => []],
             'bindings' => [],
         ];
@@ -651,6 +673,7 @@ final class tour_manager {
                 }
             }
             self::validate($assign, (int)$submission->id, $scenes);
+            $scenes = tour_keys::clean($scenes);
 
             // 4. Store, update the submission, then delete the uploads no room uses.
             $row = self::store_change($assign, $submission, $scenes, $before === null);
@@ -827,6 +850,10 @@ final class tour_manager {
             $room = self::label($scene['name'] ?? '', $context);
             if (!scene_validator::is_panorama($scene['environment'] ?? null)) {
                 self::fail(get_string('errornotphoto', self::COMPONENT, $room));
+            }
+            // Only VR room's own rooms have a sound of their surroundings, from an address: a tour plays its own files.
+            if (!empty($scene['environment']['ambient'])) {
+                self::fail(get_string('errorsound', self::COMPONENT, $room));
             }
             foreach (['zones', 'props'] as $list) {
                 if (!empty($scene[$list])) {

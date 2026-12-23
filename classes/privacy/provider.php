@@ -54,6 +54,7 @@ class provider implements
             'assignment' => 'privacy:metadata:assignmentid',
             'submission' => 'privacy:metadata:submissionpurpose',
             'scenesjson' => 'privacy:metadata:scenesjson',
+            'revision' => 'privacy:metadata:revision',
             'numphotos' => 'privacy:metadata:numphotos',
             'numpoints' => 'privacy:metadata:numpoints',
             'timemodified' => 'privacy:metadata:timemodified',

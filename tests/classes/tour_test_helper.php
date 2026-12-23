@@ -156,6 +156,28 @@ trait tour_test_helper {
     }
 
     /**
+     * A photo room with keys a tour never holds: a person whose words come from a script, a sound of the
+     * surroundings, a web address in a file reference, and unknown keys of an object and a start point.
+     *
+     * @param array $scene A room of photo_scene() with at least one object.
+     * @return array
+     */
+    protected function with_foreign_keys(array $scene): array {
+        $scene['characters'] = [[
+            'id' => 'c1',
+            'name' => 'Guide',
+            'place' => ['position' => [0, 0, -2], 'yaw' => 0],
+            'brain' => ['module' => 'https://evil.example/brain.js'],
+        ]];
+        $scene['environment']['ambient'] = ['url' => 'https://evil.example/ambient.mp3'];
+        $scene['environment']['file']['url'] = 'https://evil.example/room.jpg';
+        $scene['spawn'][0]['url'] = 'https://evil.example/spawn';
+        $scene['interactables'][0]['goals'] = [['src' => 'https://evil.example/goal']];
+        $scene['interactables'][0]['content']['html'] = '<img src=x onerror=alert(1)>evil.example';
+        return $scene;
+    }
+
+    /**
      * Many points of interest, each with a long text (4 KB), for the tests that there is no cap.
      *
      * @param int $count How many.

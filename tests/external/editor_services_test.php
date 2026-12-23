@@ -208,6 +208,84 @@ final class editor_services_test extends \advanced_testcase {
     }
 
     /**
+     * A save keeps only what a tour can hold; anything else VR room's viewer would act on is left out.
+     */
+    public function test_save_drops_what_a_tour_never_holds(): void {
+        $this->setUser($this->student);
+        $submission = $this->assign->get_user_submission($this->student->id, true);
+        $this->add_upload($this->assign, $submission, 1, 'room.jpg', $this->jpeg());
+        $good = $this->photo_scene('a1', $this->ref(1, 'room.jpg'), [$this->hotspot('h1')]);
+        $bad = $this->with_foreign_keys($good);
+        unset($bad['environment']['ambient']);
+        $this->save([$bad], $this->load()['document']['revision']);
+        $row = tour_manager::get_row((int)$submission->id);
+        $this->assertSame(json_encode([$good], JSON_UNESCAPED_SLASHES), $row->scenesjson);
+    }
+
+    /**
+     * A photo that asks for a sound from an address is refused: a tour plays only its own files.
+     */
+    public function test_save_refuses_a_sound_that_is_not_a_file_of_the_tour(): void {
+        $this->setUser($this->student);
+        $submission = $this->assign->get_user_submission($this->student->id, true);
+        $this->add_upload($this->assign, $submission, 1, 'room.jpg', $this->jpeg());
+        $scene = $this->photo_scene('a1', $this->ref(1, 'room.jpg'), [$this->hotspot('h1')]);
+        $scene['environment']['ambient'] = ['url' => 'https://evil.example/ambient.mp3'];
+        try {
+            $this->save([$scene], $this->load()['document']['revision']);
+            $this->fail('The tour was saved.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('errorinvalid', $e->errorcode);
+            $this->assertStringContainsString(
+                get_string('errorsound', 'assignsubmission_vrtour', 'Photo a1'),
+                $e->getMessage()
+            );
+        }
+        $this->assertNull(tour_manager::get_row((int)$submission->id));
+    }
+
+    /**
+     * A tour stored before saves were cleaned reaches neither the viewer nor the editor (a grader's too) with
+     * anything a tour never holds, and a student's hostile texts reach the viewer harmless.
+     */
+    public function test_stored_tour_is_cleaned_when_read(): void {
+        global $DB;
+        $this->setUser($this->student);
+        $submission = $this->give_tour($this->assign, $this->student, 1);
+        $point = $this->hotspot('h1');
+        $point['name'] = '</script><script>alert(1)</script>Whale';
+        $point['content']['title'] = '<img src=x onerror=alert(2)>Whale';
+        $point['content']['text'] = '<p onclick="alert(3)">Big</p><script>alert(4)</script>'
+            . '<a href="javascript:alert(5)">more</a>';
+        $link = $this->hotspot('h2');
+        $link['content']['text'] = '[more](javascript:alert(6))';
+        $link['content']['textformat'] = (string)FORMAT_MARKDOWN;
+        $scene = $this->with_foreign_keys($this->photo_scene('a1', $this->ref(1, 'room.jpg'), [$point, $link]));
+        // A photo that is gone: nothing gives its reference a real address.
+        $gone = $this->with_foreign_keys($this->photo_scene('a2', $this->ref(9, 'gone.jpg'), [$this->hotspot('h3')]));
+        $DB->set_field(tour_manager::TABLE, 'scenesjson', json_encode([$scene, $gone]), ['submission' => $submission->id]);
+
+        $this->setUser($this->teacher);
+        $config = tour_manager::viewer_config($this->assign, $submission);
+        foreach ($config['scenes'] as $shown) {
+            $this->assertArrayNotHasKey('characters', $shown);
+            $this->assertArrayNotHasKey('ambient', $shown['environment']);
+        }
+        $this->assertStringNotContainsString('evil.example', json_encode($config));
+        [$first, $second] = $config['scenes'][0]['interactables'];
+        $this->assertStringNotContainsString('<', $first['name'] . $first['content']['title']);
+        $this->assertStringContainsString('Big', $first['content']['html']);
+        foreach (['onclick', '<script', 'javascript:'] as $hostile) {
+            $this->assertStringNotContainsString($hostile, $first['content']['html']);
+        }
+        $this->assertStringNotContainsString('javascript:', $second['content']['html']);
+
+        $document = $this->load((int)$submission->id)['document'];
+        $this->assertCount(2, $document['scenes']);
+        $this->assertStringNotContainsString('evil.example', json_encode($document));
+    }
+
+    /**
      * Saves are refused for a room that is not a 360° photo, a file of someone else, a kind of media
      * the teacher does not allow, and too many photos.
      *
@@ -423,6 +501,72 @@ final class editor_services_test extends \advanced_testcase {
         $revision = tour_manager::revision(tour_manager::get_row((int)$submission->id));
         $this->save([$this->photo_scene('a1', $this->ref(1, 'room.jpg'), [$this->hotspot('h1')])], $revision);
         $this->assertSame(ASSIGN_SUBMISSION_STATUS_DRAFT, $DB->get_field('assign_submission', 'status', ['id' => $submission->id]));
+    }
+
+    /**
+     * With a time limit the student must have pressed "Begin assignment" first: a tour saved before that would become
+     * a draft, for which core never offers the button, so the clock would never start.
+     */
+    public function test_time_limit_needs_a_begun_attempt(): void {
+        global $DB;
+
+        set_config('enabletimelimit', 1, 'assign');
+        $DB->set_field('assign', 'timelimit', HOURSECS, ['id' => $this->assign->get_instance()->id]);
+        $this->setUser($this->student);
+        $open = function (): string {
+            try {
+                $this->load();
+                $assign = tour_manager::get_assign($this->cmid);
+                tour_manager::existing_editable_submission($assign);
+                tour_manager::require_editable_submission($assign);
+                return 'open';
+            } catch (\moodle_exception $e) {
+                return $e->errorcode;
+            }
+        };
+        $save = function (): string {
+            try {
+                $this->save([], tour_manager::revision(null));
+                return 'saved';
+            } catch (\moodle_exception $e) {
+                return $e->errorcode;
+            }
+        };
+
+        // Not begun: no submission yet, then a new one without a start time.
+        $this->assertSame('errornotbegun', $open());
+        $this->assertSame('errornotbegun', $save());
+        $this->assertFalse($DB->record_exists('assign_submission', ['userid' => $this->student->id]));
+        $submission = $this->assign->get_user_submission($this->student->id, true);
+        $this->assertSame('errornotbegun', $open());
+        $this->assertSame('errornotbegun', $save());
+
+        // Begun.
+        $DB->set_field('assign_submission', 'timestarted', time(), ['id' => $submission->id]);
+        $this->assertSame('open', $open());
+        $this->assertSame('saved', $save());
+
+        // Core offers no "Begin assignment" for a reopened attempt, so that one is not refused.
+        $DB->set_field('assign_submission', 'timestarted', null, ['id' => $submission->id]);
+        $DB->set_field('assign_submission', 'status', ASSIGN_SUBMISSION_STATUS_REOPENED, ['id' => $submission->id]);
+        $this->assertSame('open', $open());
+
+        // A student's own time limit (an override) counts, not the assignment's.
+        $this->setUser($this->other);
+        $this->assertSame('errornotbegun', $open());
+        $DB->insert_record('assign_overrides', [
+            'assignid' => $this->assign->get_instance()->id,
+            'userid' => $this->other->id,
+            'timelimit' => 0,
+        ]);
+        $this->assertSame('open', $open());
+
+        // The site's switch for time limits off: no limit applies.
+        $this->setUser($this->student);
+        $DB->set_field('assign_submission', 'status', ASSIGN_SUBMISSION_STATUS_NEW, ['id' => $submission->id]);
+        $this->assertSame('errornotbegun', $open());
+        set_config('enabletimelimit', 0, 'assign');
+        $this->assertSame('open', $open());
     }
 
     /**

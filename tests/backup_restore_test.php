@@ -99,6 +99,9 @@ final class backup_restore_test extends \advanced_testcase {
         $stored = tour_manager::get_row((int)$submission->id);
         // Counts in the backup that do not match the rooms are not trusted.
         $DB->set_field('assignsubmission_vrtour', 'numpoints', 99, ['id' => $stored->id]);
+        // Neither are keys a tour never holds.
+        $foreign = array_map([$this, 'with_foreign_keys'], tour_manager::scenes($stored));
+        $DB->set_field('assignsubmission_vrtour', 'scenesjson', json_encode($foreign), ['id' => $stored->id]);
 
         $newassignid = $this->backup_and_restore($course, $assign->get_course_module());
 

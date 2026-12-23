@@ -4,7 +4,16 @@
 
 - **Code review from the Moodle Marketplace:** the tour editor's page script is now a JavaScript module of its own instead
   of inline script, the HTML that was put together in PHP is in templates, and `styles.css` has the standard licence
-  header. Nothing looks or works differently. Thanks to Volodymyr Dovhan (volodymyrdovhan) for the review (#1).
+  header. These changes look and work the same. Thanks to Volodymyr Dovhan (volodymyrdovhan) for the review (#1).
+- **Time limit:** in an assignment with a time limit, a student could open the tour editor by its address and save without
+  pressing "Begin assignment", so the clock never started. The editor and the uploads now refuse until the attempt has
+  begun.
+- **Security: only what a tour can hold.** A student who sent the editor's save by hand could store settings that a tour
+  never uses but VR room's viewer knows, and VR room 0.2.9 would have run a script named there for whoever opened the
+  tour. Saves and restores now keep only a tour's own settings, and tours stored earlier are cleaned whenever they are
+  read. A tour plays sound only from its own files.
+- **Privacy:** the README says that photos can hold the place where they were taken, and which Moodle setting removes it;
+  the privacy information names every stored field.
 
 ## 0.2.3 (2026-12-11) — BETA
 

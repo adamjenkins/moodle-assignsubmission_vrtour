@@ -87,6 +87,8 @@ class editor_load extends external_api {
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {
+        // PARAM_RAW: each value is JSON made by tour_manager::load() with json_encode(), which any narrower type would damage;
+        // the editor parses it and escapes what it shows.
         return new external_single_structure([
             'documentjson' => new external_value(PARAM_RAW, 'JSON vrroom-editdoc/1 document'),
             'assetsjson' => new external_value(PARAM_RAW, 'JSON list of the files the tour can use'),

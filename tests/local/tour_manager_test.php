@@ -59,6 +59,63 @@ final class tour_manager_test extends \advanced_testcase {
     }
 
     /**
+     * A photo with every key mod_vrroom's editor writes for the kinds of object a tour can hold is kept as it is.
+     */
+    public function test_a_tour_of_every_kind_is_restored_unchanged(): void {
+        $this->resetAfterTest();
+        $ref = $this->ref(1, 'room.jpg');
+        $common = [
+            'placement' => ['yaw' => 30.5, 'pitch' => -4, 'distance' => 4],
+            'position' => [-2, 1.32, -3.45],
+            'rotation' => [0, 30.5, 0],
+            'zone' => null,
+        ];
+        $scene = $this->photo_scene('a1', $ref, [
+            ['id' => 'h1', 'kind' => 'hotspot', 'name' => 'Point'] + $common + ['content' => [
+                'title' => 'Point', 'text' => 'About it', 'textformat' => '1', 'media' => [$this->ref(2, 'whale.jpg')],
+                'question' => null,
+            ]],
+            ['id' => 'l1', 'kind' => 'portal', 'name' => 'Link'] + $common + [
+                'width' => 1.2, 'height' => 2.2, 'target' => ['scene' => 'a1', 'spawn' => 'sp-a1'],
+            ],
+            ['id' => 'i1', 'kind' => 'image', 'name' => 'Picture'] + $common + [
+                'width' => 1.6, 'file' => $this->ref(2, 'whale.jpg'), 'alt' => 'A whale', 'opens' => 'h1',
+            ],
+            ['id' => 't1', 'kind' => 'text', 'name' => 'Words'] + $common + ['text' => 'Welcome', 'width' => 2],
+            ['id' => 'm1', 'kind' => 'media', 'name' => 'Song'] + $common + [
+                'media' => 'audio', 'file' => $this->ref(3, 'song.mp3'), 'loop' => false, 'autoplay' => true,
+            ],
+        ]);
+        $scene['environment']['sky'] = '#20242a';
+        $scene['spawn'][0]['name'] = 'Start';
+        $scene['zones'] = [];
+        $scene['props'] = [];
+        $json = json_encode([$scene]);
+        $this->assertSame($json, json_encode(tour_manager::restorable_scenes($json)));
+    }
+
+    /**
+     * What a tour never holds, but VR room's viewer knows for its own rooms, is left out of a restored tour.
+     */
+    public function test_restorable_scenes_drops_what_a_tour_never_holds(): void {
+        $this->resetAfterTest();
+        $good = $this->photo_scene('a1', $this->ref(1, 'room.jpg'), [$this->hotspot('h1')]);
+        $restored = tour_manager::restorable_scenes(json_encode([$this->with_foreign_keys($good)]));
+        $this->assertSame([$good], $restored);
+    }
+
+    /**
+     * A stored title of the wrong type shows the object's name in the outline, without a PHP warning.
+     */
+    public function test_outline_of_a_stored_title_that_is_a_list(): void {
+        $scene = $this->photo_scene('a1', $this->ref(1, 'room.jpg'), [$this->hotspot('h1')]);
+        $scene['interactables'][0]['content']['title'] = ['one', 'two'];
+        $row = (object)['scenesjson' => json_encode([$scene])];
+        $outline = tour_manager::outline(tour_manager::scenes($row));
+        $this->assertSame('Point h1', $outline[0]['points'][0]['title']);
+    }
+
+    /**
      * A tour that breaks one of the editor's rules is refused.
      *
      * @param string $case Which bad tour.
