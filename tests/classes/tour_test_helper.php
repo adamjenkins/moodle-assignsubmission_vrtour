@@ -167,6 +167,8 @@ trait tour_test_helper {
             'id' => 'c1',
             'name' => 'Guide',
             'place' => ['position' => [0, 0, -2], 'yaw' => 0],
+            // Older releases of VR room take no person without words.
+            'dialogue' => ['start' => 'l1', 'lines' => ['l1' => ['text' => 'Hello']]],
             'brain' => ['module' => 'https://evil.example/brain.js'],
         ]];
         $scene['environment']['ambient'] = ['url' => 'https://evil.example/ambient.mp3'];
