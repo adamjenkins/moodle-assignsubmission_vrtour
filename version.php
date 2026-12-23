@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'assignsubmission_vrtour';
-$plugin->version = 2026121100;
-$plugin->release = '0.2.3';
+$plugin->version = 2026122400;
+$plugin->release = '0.2.4';
 $plugin->maturity = MATURITY_BETA;
 // Moodle 5.3.0 (the v5.3.0 tag's public/version.php: 2026100500.00). Moodle 5.3 only (owner, 2026-12-05).
 $plugin->requires = 2026100500;

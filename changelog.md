@@ -3,7 +3,10 @@
 All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.4] - 2026-12-24
+
+From the Moodle Marketplace code review (#1) and a security audit. Dependencies unchanged (`mod_vrroom` 2026120500 /
+`^0.2.6`, `vrroomruntime_builtin` 2026101100).
 
 ### Changed
 
@@ -23,12 +26,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ### Security
 
-- `tour_keys`: the only keys a tour's rooms can hold, each with its type. mod_vrroom's validator lets unknown keys
-  through, and its viewer acts on more than a tour uses (the script address of a person's AI, from mod_vrroom 0.2.9 on), so a
-  student could have stored a tour that runs a script for whoever opens it. A save, a restore and every read of a stored
-  tour (the viewer, the editor, the outline, the downloads) now keep only the listed keys, so tours already stored are
-  safe too.
-- A save refuses a photo with a sound of its surroundings (`environment.ambient`), which would be fetched from an address.
+- Saves, restores and every read of a stored tour (the viewer, the editor, the outline, the downloads) keep only the
+  settings a tour can hold, listed with their types in `tour_keys`; anything else is left out. Found in our own audit.
+- A photo's background sound from another site (`environment.ambient`) is refused on saving and left out of tours already
+  stored; the viewer loaded it before.
 
 ### Documentation
 
