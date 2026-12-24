@@ -223,17 +223,45 @@ final class editor_services_test extends \advanced_testcase {
     }
 
     /**
-     * A photo that asks for a sound from an address is refused: a tour plays only its own files.
+     * A sound from an address is never stored with a photo: a tour plays only its own files.
+     *
+     * Up to VR room 0.2.8 the save is refused; from 0.2.9 on VR room takes the sound out before the tour is checked.
      */
-    public function test_save_refuses_a_sound_that_is_not_a_file_of_the_tour(): void {
+    public function test_save_never_stores_a_sound_from_an_address(): void {
+        $this->setUser($this->student);
+        $submission = $this->assign->get_user_submission($this->student->id, true);
+        $this->add_upload($this->assign, $submission, 1, 'room.jpg', $this->jpeg());
+        $good = $this->photo_scene('a1', $this->ref(1, 'room.jpg'), [$this->hotspot('h1')]);
+        $bad = $good;
+        $bad['environment']['ambient'] = ['url' => 'https://evil.example/ambient.mp3'];
+        $refused = null;
+        try {
+            $this->save([$bad], $this->load()['document']['revision']);
+        } catch (\moodle_exception $e) {
+            $refused = $e;
+        }
+        $row = tour_manager::get_row((int)$submission->id);
+        if ($refused) {
+            $this->assertSame('errorinvalid', $refused->errorcode);
+            $this->assertNull($row);
+        } else {
+            $this->assertSame(json_encode([$good], JSON_UNESCAPED_SLASHES), $row->scenesjson);
+        }
+    }
+
+    /**
+     * The tour's own check refuses a photo that asks for a sound from an address, whatever VR room takes out before it.
+     */
+    public function test_validate_refuses_a_sound_from_an_address(): void {
         $this->setUser($this->student);
         $submission = $this->assign->get_user_submission($this->student->id, true);
         $this->add_upload($this->assign, $submission, 1, 'room.jpg', $this->jpeg());
         $scene = $this->photo_scene('a1', $this->ref(1, 'room.jpg'), [$this->hotspot('h1')]);
+        tour_manager::validate($this->assign, (int)$submission->id, [$scene]);
         $scene['environment']['ambient'] = ['url' => 'https://evil.example/ambient.mp3'];
         try {
-            $this->save([$scene], $this->load()['document']['revision']);
-            $this->fail('The tour was saved.');
+            tour_manager::validate($this->assign, (int)$submission->id, [$scene]);
+            $this->fail('The sound was accepted.');
         } catch (\moodle_exception $e) {
             $this->assertSame('errorinvalid', $e->errorcode);
             $this->assertStringContainsString(
@@ -241,7 +269,6 @@ final class editor_services_test extends \advanced_testcase {
                 $e->getMessage()
             );
         }
-        $this->assertNull(tour_manager::get_row((int)$submission->id));
     }
 
     /**

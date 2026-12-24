@@ -12,8 +12,8 @@ Fixes from the Moodle Marketplace code review and a security audit. Requires Moo
   pressing "Begin assignment", so the clock never started. The editor and the uploads now refuse until the attempt has
   begun.
 - **Security:** saves, restores and every read of a stored tour now keep only the settings a tour can hold; anything else
-  is left out. A tour changed by hand could make the viewer load a photo's background sound from another site; that is
-  now refused. Found in our own audit.
+  is left out. A tour changed by hand could make the viewer load a photo's background sound from another site; such a
+  sound is no longer stored or played. Found in our own audit.
 - **Privacy:** the README says that photos can hold the place where they were taken, and which Moodle setting removes it;
   the privacy information names every stored field.
 

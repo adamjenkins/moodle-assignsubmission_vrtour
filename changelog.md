@@ -28,8 +28,9 @@ From the Moodle Marketplace code review (#1) and a security audit. Dependencies 
 
 - Saves, restores and every read of a stored tour (the viewer, the editor, the outline, the downloads) keep only the
   settings a tour can hold, listed with their types in `tour_keys`; anything else is left out. Found in our own audit.
-- A photo's background sound from another site (`environment.ambient`) is refused on saving and left out of tours already
-  stored; the viewer loaded it before.
+- A photo's background sound from another site (`environment.ambient`) is no longer stored: with VR room 0.2.9 it is
+  left out when the tour is saved, with an older VR room the save is refused. It is also left out of tours already stored;
+  the viewer loaded it before.
 
 ### Documentation
 
