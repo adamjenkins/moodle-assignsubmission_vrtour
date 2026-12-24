@@ -236,6 +236,9 @@ final class restore_without_files_test extends \advanced_testcase {
             $this->assertStringContainsString('Ask your teacher', $html);
             $this->assertStringNotContainsString(get_string('rootsettingfiles', 'backup'), $html, 'nothing about backups');
         }
+        // The editor does not send them off to hand in a tour without its photos.
+        $this->assertStringNotContainsString('has everything it needs', $editor);
+        $this->assertStringNotContainsString('assignsubmission_vrtour-handin', $editor);
         $this->assertStringNotContainsString('Ready to hand in', $plugin->view_summary($submission, $showviewlink));
         $this->assertSame('', $plugin->view_header());
         $this->assertSame(4, tour_manager::next_upload_number($assign->get_context(), (int)$submission->id));

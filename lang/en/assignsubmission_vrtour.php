@@ -171,6 +171,7 @@ $string['tipmorepoint'] = 'Next: add 1 more point of interest, on this photo or 
 $string['tipmorepoints'] = 'Next: add {$a} more points of interest, on this photo or on another photo linked to it.';
 $string['tipready'] = 'Your tour has everything it needs. Press <strong>Save</strong>, then <strong>Back to my submission</strong> to hand it in.';
 $string['tipreadyhandin'] = 'Your tour has everything it needs. Press <strong>Hand in my tour</strong> when you are ready: your changes are saved first, then you confirm on the next page.';
+$string['tipreadylost'] = 'Put a photo where one is missing. Then press <strong>Save</strong> and <strong>Back to my submission</strong> to hand in your tour.';
 $string['tourdonedraftneeds'] = 'Your tour is saved as a draft. Still needed before you can hand it in: {$a}.';
 $string['tourdonedraftready'] = 'Your tour is saved as a draft and has everything it needs. Press <strong>Submit assignment</strong> to hand it in.';
 $string['tourdonehandin'] = 'Your tour is saved. To hand it in, press Save changes.';

@@ -790,7 +790,12 @@ class assign_submission_vrtour extends assign_submission_plugin {
         }
         $this->hide_navigation_footer();
         [, $points] = tour_manager::counts(tour_manager::scenes($row));
-        $handin = $this->can_hand_in_from_editor($submission);
+        // Not while photos are missing: the student first puts others in their place, or waits.
+        $handin = $lost === '' && $this->can_hand_in_from_editor($submission);
+        $readytip = $handin ? 'tipreadyhandin' : 'tipready';
+        if ($lost !== '') {
+            $readytip = 'tipreadylost';
+        }
         // The tips carry a little markup, so they are cleaned like any HTML before the template prints them.
         $tips = [];
         foreach (
@@ -798,7 +803,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
                 'first' => get_string('tipfirstpoint', 'assignsubmission_vrtour'),
                 'one' => get_string('tipmorepoint', 'assignsubmission_vrtour'),
                 'more' => get_string('tipmorepoints', 'assignsubmission_vrtour', '__N__'),
-                'ready' => get_string($handin ? 'tipreadyhandin' : 'tipready', 'assignsubmission_vrtour'),
+                'ready' => get_string($readytip, 'assignsubmission_vrtour'),
             ] as $key => $tip
         ) {
             $tips[] = ['key' => $key, 'html' => clean_text($tip, FORMAT_HTML)];
