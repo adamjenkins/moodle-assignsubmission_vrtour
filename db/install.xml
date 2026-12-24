@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="mod/assign/submission/vrtour/db" VERSION="20261011" COMMENT="XMLDB file for Moodle mod/assign/submission/vrtour"
+<XMLDB PATH="mod/assign/submission/vrtour/db" VERSION="20261225" COMMENT="XMLDB file for Moodle mod/assign/submission/vrtour"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../../../lib/xmldb/xmldb.xsd"
 >
@@ -14,6 +14,7 @@
         <FIELD NAME="numphotos" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Number of photo rooms in the tour."/>
         <FIELD NAME="numpoints" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Number of points of interest (every object except a link to another photo)."/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="lostfiles" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The files a backup without files left out (JSON: path, SHA-1): put back when they come to this site"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

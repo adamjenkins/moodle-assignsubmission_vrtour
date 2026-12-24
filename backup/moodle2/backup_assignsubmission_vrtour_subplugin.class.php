@@ -43,7 +43,7 @@ class backup_assignsubmission_vrtour_subplugin extends backup_subplugin {
         $subpluginelement = new backup_nested_element(
             'submission_vrtour',
             null,
-            ['submission', 'scenesjson', 'revision', 'numphotos', 'numpoints', 'timemodified']
+            ['submission', 'scenesjson', 'revision', 'numphotos', 'numpoints', 'timemodified', 'lostfiles']
         );
 
         $subplugin->add_child($subpluginwrapper);
@@ -53,6 +53,26 @@ class backup_assignsubmission_vrtour_subplugin extends backup_subplugin {
 
         // The item id of the files is the submission id.
         $subpluginelement->annotate_files('assignsubmission_vrtour', 'tour', 'submission');
+
+        // Without "Include files" the tours' photos stay behind: say so in the backup's log.
+        $this->warn_without_files();
         return $subplugin;
+    }
+
+    /**
+     * Log a warning when "Include files" is off and the assignment's tours have files.
+     *
+     * @return void
+     */
+    protected function warn_without_files(): void {
+        global $DB;
+        if ($this->get_setting_value('files') || !$this->get_setting_value('userinfo')) {
+            return;
+        }
+        $select = "contextid = :contextid AND component = 'assignsubmission_vrtour' AND filename <> :folder";
+        if ($DB->record_exists_select('files', $select, ['contextid' => $this->task->get_contextid(), 'folder' => '.'])) {
+            $name = $DB->get_field('assign', 'name', ['id' => $this->task->get_activityid()]);
+            $this->step->log(get_string('backupwithoutfiles', 'assignsubmission_vrtour', $name), backup::LOG_WARNING);
+        }
     }
 }

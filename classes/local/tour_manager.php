@@ -1302,7 +1302,9 @@ final class tour_manager {
      * @return int 1 + the highest number in use, 1 when there is none.
      */
     public static function next_upload_number(\context $context, int $submissionid): int {
-        $numbers = self::upload_numbers($context, $submissionid);
+        // The numbers the rooms name count too: the place of a file that did not come with a backup stays its own.
+        $numbers = self::upload_numbers($context, $submissionid)
+            + lost_files::numbers(self::scenes(self::get_row($submissionid)));
         return $numbers ? max($numbers) + 1 : 1;
     }
 

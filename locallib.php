@@ -25,6 +25,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use assignsubmission_vrtour\local\lost_files;
 use assignsubmission_vrtour\local\tour_manager;
 use mod_assign\output\assign_header;
 use mod_vrroom\local\panorama;
@@ -364,6 +365,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
             $row->revision = sha1('');
             $row->numphotos = 0;
             $row->numpoints = 0;
+            $row->lostfiles = null;
             $row->timemodified = time();
             $DB->update_record(tour_manager::TABLE, $row);
         }
@@ -419,16 +421,35 @@ class assign_submission_vrtour extends assign_submission_plugin {
         global $OUTPUT;
 
         $showviewlink = !$this->is_empty($submission);
-        $summary = ['text' => $this->summary_text($submission), 'url' => '', 'readiness' => []];
+        $summary = ['text' => $this->summary_text($submission), 'url' => '', 'lost' => '', 'readiness' => []];
         if ($showviewlink) {
             $url = tour_manager::view_url((int)$this->assignment->get_course_module()->id, (int)$submission->id);
             $summary['url'] = $url->out(false);
-            $summary['readiness'] = $this->readiness(
-                tour_manager::scenes(tour_manager::get_row((int)$submission->id)),
-                $submission->status === ASSIGN_SUBMISSION_STATUS_SUBMITTED
-            );
+            $row = tour_manager::get_row((int)$submission->id);
+            $summary['lost'] = lost_files::may_lack($this->assignment, $row)
+                ? lost_files::notice($this->assignment, $row) : '';
+            if ($summary['lost'] === '') {
+                $summary['readiness'] = $this->readiness(
+                    tour_manager::scenes($row),
+                    $submission->status === ASSIGN_SUBMISSION_STATUS_SUBMITTED
+                );
+            }
         }
         return $OUTPUT->render_from_template('assignsubmission_vrtour/summary', $summary);
+    }
+
+    /**
+     * On the assignment's page, teachers read when tours came from a backup without their files.
+     *
+     * @return string
+     */
+    public function view_header() {
+        global $OUTPUT;
+        if (!has_capability('mod/assign:grade', $this->assignment->get_context())) {
+            return '';
+        }
+        $lost = lost_files::summary($this->assignment);
+        return $lost === '' ? '' : $OUTPUT->render_from_template('assignsubmission_vrtour/lost_files', ['text' => $lost]);
     }
 
     /**
@@ -605,6 +626,23 @@ class assign_submission_vrtour extends assign_submission_plugin {
     public function view(stdClass $submission) {
         global $OUTPUT, $PAGE;
 
+        $grader = has_capability('mod/assign:grade', $this->assignment->get_context());
+        $row = tour_manager::get_row((int)$submission->id);
+        $lost = lost_files::notice($this->assignment, $row);
+        if (
+            $lost !== '' && lost_files::is_photo_missing(
+                $this->assignment->get_context(),
+                (int)$submission->id,
+                tour_manager::scenes($row)
+            )
+        ) {
+            // No viewer without the photos it shows; what the student wrote can still be read.
+            return $OUTPUT->render_from_template('assignsubmission_vrtour/tour', [
+                'viewer' => [],
+                'lost' => ['text' => $lost],
+                'outline' => $this->outline(tour_manager::scenes($row), (int)$submission->id),
+            ]);
+        }
         $config = tour_manager::viewer_config($this->assignment, $submission);
         if ($config === null) {
             return $OUTPUT->render_from_template('assignsubmission_vrtour/tour', ['viewer' => [], 'outline' => []]);
@@ -630,8 +668,8 @@ class assign_submission_vrtour extends assign_submission_plugin {
         ]]);
 
         // The tour first, then the outline: open for graders, folded for the student, who made it.
-        $grader = has_capability('mod/assign:grade', $this->assignment->get_context());
         return $OUTPUT->render_from_template('assignsubmission_vrtour/tour', [
+            'lost' => $lost === '' ? [] : ['text' => $lost],
             'viewer' => [
                 'rootid' => $rootid,
                 'configid' => $configid,
@@ -742,6 +780,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
         $doneurl = tour_manager::done_url($cmid);
         $row = $submission ? tour_manager::get_row((int)$submission->id) : null;
         $hasphoto = $row && (int)$row->numphotos > 0;
+        $lost = lost_files::notice($assign, $row);
         $rootid = 'vrroom-editor-' . $cmid;
         $wrapid = 'assignsubmission_vrtour-editorwrap-' . $cmid;
         $PAGE->add_body_class('vrroom-editor-page');
@@ -801,6 +840,7 @@ class assign_submission_vrtour extends assign_submission_plugin {
             'hasphoto' => $hasphoto,
             'handin' => $handin,
             'tips' => $tips,
+            'lost' => $lost === '' ? [] : ['text' => $lost],
             'guide' => ['requirements' => $this->requirements_text(), 'nocamera' => ['open' => false]],
             'startcard' => [
                 'requirements' => $this->requirements_text(),

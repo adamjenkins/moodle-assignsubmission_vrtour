@@ -1,5 +1,19 @@
 # Changes
 
+## [Unreleased]
+
+Version 2026122500, with a database change: `assignsubmission_vrtour.lostfiles`.
+
+### Fixed
+
+- A course restored from a backup made without "Include files" showed tours without their photos and said nothing. Teachers
+  now read on the assignment's page how many tours lost files and what helps, and by each tour which files; students read
+  which files of their tour are not here yet. What was written in the tour can still be read. When a backup with files is
+  restored on the same site, the lost files are put back in the tours that miss them.
+- A new upload no longer takes the number of a file that is missing.
+- A backup made without "Include files" says in its log which assignment's tour files it leaves out, and a restore which
+  assignment came without them.
+
 ## 0.2.4 (2026-12-24) — BETA
 
 Fixes from the Moodle Marketplace code review and a security audit. Requires Moodle 5.3 and VR room (`mod_vrroom`) 0.2.6

@@ -23,6 +23,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use assignsubmission_vrtour\local\lost_files;
+
 /**
  * Restores the tour row of each submission and the files of its 'tour' area.
  *
@@ -35,6 +37,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class restore_assignsubmission_vrtour_subplugin extends restore_subplugin {
+    /** @var bool Whether a tour of the assignment came without its files. */
+    private bool $lost = false;
+
     /**
      * The paths handled at submission level.
      *
@@ -72,9 +77,71 @@ class restore_assignsubmission_vrtour_subplugin extends restore_subplugin {
         [$data->numphotos, $data->numpoints] = \assignsubmission_vrtour\local\tour_manager::counts($scenes);
         $data->scenesjson = $json;
         $data->revision = sha1($json);
+        $data->lostfiles = lost_files::encode(lost_files::decode($data->lostfiles ?? null));
 
-        $DB->insert_record('assignsubmission_vrtour', $data);
+        $data->id = $DB->insert_record('assignsubmission_vrtour', $data);
 
         $this->add_related_files('assignsubmission_vrtour', 'tour', 'submission', null, $oldsubmissionid);
+        $this->note_lost_files($data, (int)$oldsubmissionid, $scenes);
+    }
+
+    /**
+     * Remember what the files of a tour were that did not come: the backup lists each file with its SHA-1, also without
+     * "Include files".
+     *
+     * @param stdClass $row The restored tour row.
+     * @param int $oldsubmissionid Its submission in the backup.
+     * @param array $scenes The tour's rooms.
+     * @return void
+     */
+    protected function note_lost_files(stdClass $row, int $oldsubmissionid, array $scenes): void {
+        global $DB;
+        $context = context::instance_by_id($this->task->get_contextid());
+        $missing = lost_files::missing($context, (int)$row->submission, $scenes);
+        // One a backup did not list, or listed without its SHA-1: known by its name only.
+        $lost = lost_files::decode($row->lostfiles) + array_fill_keys(array_keys($missing), '');
+        $listed = $DB->get_recordset('backup_files_temp', [
+            'backupid' => $this->get_restoreid(),
+            'contextid' => $this->task->get_old_contextid(),
+            'component' => 'assignsubmission_vrtour',
+            'filearea' => 'tour',
+            'itemid' => $oldsubmissionid,
+        ], '', 'id, info');
+        foreach ($listed as $record) {
+            $file = (object)backup_controller_dbops::decode_backup_temp_info($record->info);
+            if ($file->filename === '.') {
+                continue;
+            }
+            $there = get_file_storage()->file_exists(
+                $context->id,
+                'assignsubmission_vrtour',
+                'tour',
+                (int)$row->submission,
+                $file->filepath,
+                $file->filename
+            );
+            if (!$there) {
+                $lost[$file->filepath . $file->filename] = (string)($file->contenthash ?? '');
+            }
+        }
+        $listed->close();
+        $json = $missing ? lost_files::encode(lost_files::decode(lost_files::encode($lost))) : null;
+        $DB->set_field('assignsubmission_vrtour', 'lostfiles', $json, ['id' => $row->id]);
+        $this->lost = $this->lost || $missing;
+    }
+
+    /**
+     * Once every tour of the assignment is restored: put back what is on this site, here and in the tours that lost the same
+     * files before, and say in the log what did not come.
+     *
+     * @return void
+     */
+    protected function after_execute_submission() {
+        global $DB;
+        lost_files::heal();
+        if ($this->lost) {
+            $name = $DB->get_field('assign', 'name', ['id' => $this->task->get_activityid()]);
+            $this->log(get_string('restoredwithoutfiles', 'assignsubmission_vrtour', $name), backup::LOG_WARNING);
+        }
     }
 }

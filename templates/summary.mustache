@@ -26,12 +26,14 @@
     Context variables required for this template:
     * text - the counts, or "No tour yet."
     * url - the viewer's address; empty when there is no tour
+    * lost - which of its files did not come with a backup, or empty
     * readiness - context for assignsubmission_vrtour/readiness, or empty
 
     Example context (json):
     {
         "text": "Photos: 1. Points of interest: 3.",
         "url": "#",
+        "lost": "",
         "readiness": {
             "ready": true,
             "text": "Ready to hand in: 3 of 3 points of interest"
@@ -39,4 +41,5 @@
     }
 }}
 {{text}}{{#url}} <a href="{{url}}">{{#str}}opentour, assignsubmission_vrtour{{/str}}</a>{{/url}}
+{{#lost}}<div class="text-warning-emphasis" data-region="assignsubmission_vrtour-lost">{{#pix}}i/warning, core{{/pix}} {{lost}}</div>{{/lost}}
 {{#readiness}}{{> assignsubmission_vrtour/readiness }}{{/readiness}}

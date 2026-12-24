@@ -39,6 +39,7 @@
             "captionsid": "tour-1-captions",
             "captionsjson": "[]"
         },
+        "lost": {"text": "These files were not in the backup: square.jpg."},
         "outline": {
             "open": true,
             "ready": true,
@@ -48,12 +49,13 @@
         }
     }
 }}
+{{#lost}}{{> assignsubmission_vrtour/lost_files }}{{/lost}}
 {{#viewer}}
 {{> assignsubmission_vrtour/stage }}
 <script type="application/json" id="{{configid}}">{{{configjson}}}</script>
 <script type="application/json" id="{{captionsid}}">{{{captionsjson}}}</script>
 {{/viewer}}
-{{^viewer}}
+{{^viewer}}{{^lost}}
 <p>{{#str}}notouryet, assignsubmission_vrtour{{/str}}</p>
-{{/viewer}}
+{{/lost}}{{/viewer}}
 {{#outline}}{{> assignsubmission_vrtour/outline }}{{/outline}}

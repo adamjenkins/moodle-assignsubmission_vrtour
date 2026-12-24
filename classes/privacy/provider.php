@@ -58,6 +58,7 @@ class provider implements
             'numphotos' => 'privacy:metadata:numphotos',
             'numpoints' => 'privacy:metadata:numpoints',
             'timemodified' => 'privacy:metadata:timemodified',
+            'lostfiles' => 'privacy:metadata:lostfiles',
         ], 'privacy:metadata:tablepurpose');
         $collection->link_subsystem('core_files', 'privacy:metadata:filepurpose');
         return $collection;
