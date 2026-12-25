@@ -628,7 +628,7 @@ final class editor_services_test extends \advanced_testcase {
     }
 
     /**
-     * A student's tour has no size cap and no cap on the points of interest on one photo (owner, 2026-12-05): a
+     * A student's tour has no size cap and no cap on the points of interest on one photo: a
      * photo with 600 points and over 2 MB of text is saved, and the editor is told there is no cap.
      */
     public function test_no_size_or_point_cap(): void {

@@ -28,13 +28,13 @@ $plugin->component = 'assignsubmission_vrtour';
 $plugin->version = 2026122500;
 $plugin->release = '0.2.4';
 $plugin->maturity = MATURITY_BETA;
-// Moodle 5.3.0 (the v5.3.0 tag's public/version.php: 2026100500.00). Moodle 5.3 only (owner, 2026-12-05).
+// Moodle 5.3.0 (the v5.3.0 tag's public/version.php: 2026100500.00). Moodle 5.3 only.
 $plugin->requires = 2026100500;
 $plugin->supported = [503, 503];
 $plugin->dependencies = [
     // The 360° photo rooms, the room editor and the scene validator. 2026120500: the editor's 'reachable'
     // requirement; from 2026120202 the scene validator no longer caps the objects of one photo, so a tour has no
-    // such cap either (owner, 2026-12-05); and the editor's photo-only mode, empty state, requirements strip, exit
+    // such cap either; and the editor's photo-only mode, empty state, requirements strip, exit
     // and labels that the tour editor uses.
     'mod_vrroom' => 2026120500,
     // The viewer that shows the tour.

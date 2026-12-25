@@ -52,7 +52,7 @@ final class tour_manager {
     /** @var string The table. */
     public const TABLE = 'assignsubmission_vrtour';
 
-    /** @var int Top of the teacher's "Most photos in a tour" setting (kept by the owner, 2026-12-05). */
+    /** @var int Top of the teacher's "Most photos in a tour" setting. */
     public const MAX_PHOTOS = 20;
 
     /** @var int Most points of interest a teacher may require. */
@@ -60,7 +60,7 @@ final class tour_manager {
 
     /**
      * @var int Most uploads (folders) one submission may hold; unused ones are deleted on save. A disk-safety bound,
-     *      kept by the owner (2026-12-05), as uploads are stored before any save.
+     *      as uploads are stored before any save.
      */
     public const MAX_UPLOADS = 200;
 
@@ -581,7 +581,7 @@ final class tour_manager {
             'readonly' => $readonly,
             'viewurl' => $submissionid ? self::view_url($cmid, $submissionid)->out(false) : '',
             'maxscenes' => $settings['maxphotos'],
-            // No cap on the points of interest of one photo (owner, 2026-12-05): 0 is "no limit" to the editor.
+            // No cap on the points of interest of one photo: 0 is "no limit" to the editor.
             'maxinteractables' => 0,
             'maxzones' => 0,
             'maxhints' => 0,
@@ -647,7 +647,7 @@ final class tour_manager {
      * @throws \moodle_exception errorinvalid, errorconflict
      */
     public static function save(\assign $assign, \stdClass $submission, string $documentjson): array {
-        // 1. Shape. No size cap: a tour is the student's own work (owner, 2026-12-05); PHP's post_max_size bounds a request.
+        // 1. Shape. No size cap: a tour is the student's own work; PHP's post_max_size bounds a request.
         try {
             $document = json_decode($documentjson, true, 64, JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {

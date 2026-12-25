@@ -45,7 +45,7 @@ final class tour_manager_test extends \advanced_testcase {
     }
 
     /**
-     * A restored tour has no size cap and no cap on the points of interest on one photo (owner, 2026-12-05): one
+     * A restored tour has no size cap and no cap on the points of interest on one photo: one
      * photo with 600 points and over 2 MB of text is kept.
      */
     public function test_restorable_scenes_has_no_size_or_point_cap(): void {
