@@ -14,7 +14,9 @@ Version 2026122500, with a database change: `assignsubmission_vrtour.lostfiles`.
   which files of their tour are not here yet, and the editor does not send them to hand it in. What was written in the tour
   can still be read. When a backup with files is restored on the same site, the lost files are put back in the tours that
   miss them.
-- A new upload no longer takes the number of a file that is missing.
+- A new upload no longer takes the number of a file that is missing. A restored tour that names a very large number leaves its
+  student able to upload.
+- A lost file that cannot be stored stops neither the restore nor the tours of others: it stays noted as lost.
 - A backup made without "Include files" says in its log which assignment's tour files it leaves out, and a restore which
   assignment came without them.
 

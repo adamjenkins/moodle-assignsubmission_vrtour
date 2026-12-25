@@ -34,6 +34,9 @@ final class lost_files {
     /** @var int Most files of one tour that are remembered: its uploads and the smaller copies of its photos. */
     private const MAX_FILES = 2000;
 
+    /** @var int Longest folder path and longest file name the site keeps, in characters (the table files). */
+    private const MAX_NAME = 255;
+
     /**
      * The lost files of a tour as they are stored, with only what they can hold.
      *
@@ -45,8 +48,11 @@ final class lost_files {
         $files = [];
         foreach (is_array($rows) ? array_slice($rows, 0, self::MAX_FILES, true) : [] as $path => $hash) {
             $path = (string)$path;
+            $cut = (int)strrpos($path, '/') + 1;
             if (
-                self::number($path) === null || str_ends_with($path, '/') || clean_param($path, PARAM_PATH) !== $path
+                self::number($path) === null || \core_text::strlen(substr($path, 0, $cut)) > self::MAX_NAME
+                    || \core_text::strlen(substr($path, $cut)) > self::MAX_NAME || str_ends_with($path, '/')
+                    || clean_param($path, PARAM_PATH) !== $path
                     || !is_string($hash) || !preg_match('/^([0-9a-f]{40})?$/D', $hash)
             ) {
                 continue;
@@ -77,7 +83,7 @@ final class lost_files {
     }
 
     /**
-     * The upload numbers a tour's rooms name.
+     * The upload numbers a tour's rooms name: those a folder of an upload can have. A room from a backup can name any other.
      *
      * @param array $scenes The rooms.
      * @return int[] Number => number.
@@ -85,8 +91,12 @@ final class lost_files {
     public static function numbers(array $scenes): array {
         $numbers = [];
         foreach (editor_manager::file_refs($scenes) as $ref) {
-            if (($ref['area'] ?? null) === tour_manager::REF_AREA && is_int($ref['itemid'] ?? null)) {
-                $numbers[$ref['itemid']] = $ref['itemid'];
+            $number = $ref['itemid'] ?? null;
+            if (
+                ($ref['area'] ?? null) === tour_manager::REF_AREA && is_int($number) && $number > 0
+                    && $number <= tour_manager::MAX_UPLOAD_NUMBER
+            ) {
+                $numbers[$number] = $number;
             }
         }
         return $numbers;
@@ -212,15 +222,20 @@ final class lost_files {
     /**
      * Put back what is on this site again: files with the same bytes among the plugin's own files.
      *
-     * A restore calls it for every tour, as its files may be the ones another tour lost.
+     * A restore calls it for every tour, as its files may be the ones another tour lost. So a tour that cannot be put right
+     * stops neither the others nor the restore, which may be of another course.
      */
     public static function heal(): void {
         global $DB;
         foreach ($DB->get_records_select(tour_manager::TABLE, 'lostfiles IS NOT NULL') as $row) {
-            $cm = get_coursemodule_from_instance('assign', (int)$row->assignment);
-            $context = $cm ? \context_module::instance($cm->id, IGNORE_MISSING) : false;
-            if ($context) {
-                self::heal_tour($row, $context);
+            try {
+                $cm = get_coursemodule_from_instance('assign', (int)$row->assignment);
+                $context = $cm ? \context_module::instance($cm->id, IGNORE_MISSING) : false;
+                if ($context) {
+                    self::heal_tour($row, $context);
+                }
+            } catch (\Throwable $e) {
+                debugging("The lost files of tour {$row->id} were not looked for: " . $e->getMessage(), DEBUG_DEVELOPER);
             }
         }
     }
@@ -260,7 +275,15 @@ final class lost_files {
                 $left[$path] = $hash;
                 continue;
             }
-            $fs->create_file_from_storedfile($place, $fs->get_file_instance(reset($same)));
+            try {
+                $fs->create_file_from_storedfile($place, $fs->get_file_instance(reset($same)));
+            } catch (\Throwable $e) {
+                // Another restore may have put it back in the same moment. If not, it stays lost, and the next one tries again.
+                if (!$fs->file_exists(...array_values($place))) {
+                    $left[$path] = $hash;
+                    debugging("A lost file of tour {$row->id} was not put back: " . $e->getMessage(), DEBUG_DEVELOPER);
+                }
+            }
         }
         if (count($left) !== count($files)) {
             $DB->set_field(tour_manager::TABLE, 'lostfiles', self::encode($left), ['id' => $row->id]);

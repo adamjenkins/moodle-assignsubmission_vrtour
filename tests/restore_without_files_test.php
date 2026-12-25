@@ -315,6 +315,99 @@ final class restore_without_files_test extends \advanced_testcase {
     }
 
     /**
+     * Another student's tour in the assignment of a course, with a photo that is not there.
+     *
+     * @param \stdClass $course The course.
+     * @param int $number The upload number its room names.
+     * @param string $lostfiles What is stored of its lost files.
+     * @return array [assign, submission row]
+     */
+    private function lost_tour(\stdClass $course, int $number, string $lostfiles = ''): array {
+        global $DB;
+        [$assign] = $this->tour($course);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $submission = $assign->get_user_submission($student->id, true);
+        tour_manager::store($assign, $submission, [$this->photo_scene('a', $this->ref($number, 'lost.jpg'))]);
+        $DB->set_field('assignsubmission_vrtour', 'lostfiles', $lostfiles ?: null, ['submission' => $submission->id]);
+        return [$assign, $submission];
+    }
+
+    /**
+     * Bug: a lost file that cannot be stored, such as one whose name in an altered backup is too long, stopped every later
+     * restore of an assignment with its users on the site. Now the restore goes through, and the tour's other files are put back.
+     *
+     * @param string $name The file's name.
+     * @param bool $kept Whether the tour still names it afterwards.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('refused_names')]
+    public function test_a_file_that_cannot_be_put_back_stops_nothing(string $name, bool $kept): void {
+        global $DB;
+        $course = $this->tour_course();
+        $files = $this->files($course);
+        [$assign, $submission] = $this->lost_tour($course, 1, json_encode([
+            '/1/' . $name => $files['/2/station.jpg'],
+            '/1/lost.jpg' => $files['/2/station.jpg'],
+        ]));
+        [$folder] = $this->back_up($this->tour_course(), true);
+        $this->redirectHook(\core_files\hook\after_file_created::class, function ($hook) use ($DB): void {
+            if ($hook->storedfile->get_filename() === 'refused.jpg') {
+                $DB->delete_records('files', ['id' => $hook->storedfile->get_id()]);
+                throw new \file_exception('storedfileproblem', 'Refused');
+            }
+        });
+
+        $restored = $this->restore($folder);
+        if ($kept) {
+            $this->assertDebuggingCalled();
+        }
+        $this->assertCount(count($files), $this->files($restored));
+        $photo = tour_manager::find_ref_file($assign->get_context(), (int)$submission->id, $this->ref(1, 'lost.jpg'));
+        $this->assertSame($files['/2/station.jpg'], $photo?->get_contenthash());
+        $left = $DB->get_field('assignsubmission_vrtour', 'lostfiles', ['submission' => $submission->id]);
+        $this->assertSame($kept ? ['/1/' . $name] : [], array_keys(json_decode((string)$left, true) ?? []));
+    }
+
+    /**
+     * Names of files that cannot be stored.
+     *
+     * @return array[]
+     */
+    public static function refused_names(): array {
+        return [
+            'longer than the database keeps' => [str_repeat('x', 300) . '.jpg', false],
+            'refused by the site' => ['refused.jpg', true],
+        ];
+    }
+
+    /**
+     * Bug: after a restored tour whose room named a very large upload number, its student could upload nothing more.
+     *
+     * @param int $number The number the room names.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('large_numbers')]
+    public function test_a_large_number_leaves_room_for_uploads(int $number): void {
+        [$assign, $submission] = $this->lost_tour($this->tour_course(), $number);
+        $next = tour_manager::next_upload_number($assign->get_context(), (int)$submission->id);
+        $file = $this->add_upload($assign, $submission, $next, 'new.jpg', $this->jpeg(40, 40));
+        $this->assertSame($next, tour_manager::upload_number($file));
+        $this->assertNotSame($number, $next);
+        // So it is when the upload itself came with the backup.
+        if ($number === 999999999) {
+            $this->add_upload($assign, $submission, $number, 'last.jpg', $this->jpeg(40, 40));
+            $this->assertSame(2, tour_manager::next_upload_number($assign->get_context(), (int)$submission->id));
+        }
+    }
+
+    /**
+     * Upload numbers with none after them.
+     *
+     * @return array[]
+     */
+    public static function large_numbers(): array {
+        return ['the last a folder can have' => [999999999], 'the last there is' => [PHP_INT_MAX]];
+    }
+
+    /**
      * Whoever backs up without files reads in the backup's log which assignment leaves its tours' photos behind; with files
      * nothing is said.
      */

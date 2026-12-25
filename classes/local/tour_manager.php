@@ -64,6 +64,9 @@ final class tour_manager {
      */
     public const MAX_UPLOADS = 200;
 
+    /** @var int The last upload number a folder can have (nine digits: upload_number()). */
+    public const MAX_UPLOAD_NUMBER = 999999999;
+
     /** @var string Cookie set by the editor's "Hand in my tour" button for the done page (holds the cmid). */
     public const HANDIN_COOKIE = 'assignsubmission_vrtour_handin';
 
@@ -1299,13 +1302,18 @@ final class tour_manager {
      *
      * @param \context $context The assignment context.
      * @param int $submissionid The submission.
-     * @return int 1 + the highest number in use, 1 when there is none.
+     * @return int 1 + the highest number in use, 1 when there is none; at most MAX_UPLOAD_NUMBER.
      */
     public static function next_upload_number(\context $context, int $submissionid): int {
         // The numbers the rooms name count too: the place of a file that did not come with a backup stays its own.
         $numbers = self::upload_numbers($context, $submissionid)
             + lost_files::numbers(self::scenes(self::get_row($submissionid)));
-        return $numbers ? max($numbers) + 1 : 1;
+        $next = $numbers ? max($numbers) + 1 : 1;
+        if ($next > self::MAX_UPLOAD_NUMBER) {
+            // Only an altered backup gets there: the first number that is free.
+            for ($next = 1; isset($numbers[$next]); $next++);
+        }
+        return $next;
     }
 
     /**
